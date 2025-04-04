@@ -1,0 +1,22 @@
+[project]
+name = "reinforcement-learning-deepc"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Ruslan Shaiakhmetov",email = "ruslan.shaiakhmetov@unibo.it"}
+]
+license = {text = "MIT"}
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy (>=2.2.4,<3.0.0)",
+    "osqp (>=1.0.3,<2.0.0)",
+    "scipy (>=1.15.2,<2.0.0)",
+    "matplotlib (>=3.10.1,<4.0.0)",
+    "termcolor (>=3.0.1,<4.0.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
