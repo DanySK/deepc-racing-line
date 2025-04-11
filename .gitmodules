@@ -1,3 +1,6 @@
 [submodule "DeePC"]
 	path = DeePC
 	url = https://github.com/Crylab/DeePC.git
+[submodule "racetrack-database"]
+	path = racetrack-database
+	url = https://github.com/TUMFTM/racetrack-database.git
