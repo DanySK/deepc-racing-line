@@ -3,9 +3,12 @@
 import csv
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib
 from scipy.interpolate import CubicSpline
 from scipy.spatial.distance import cdist
 from shapely.geometry import Point, Polygon
+import base64
+import hashlib
 
 import sys
 import os
@@ -13,6 +16,7 @@ sys.path.append("DeePC/source")
 sys.path.append("source")
 import DeePC.source.deepc_tracking as deepc_tracking
 import DeePC.source.graph as graph
+import DeePC.source.model as model
 
 class Abstract_Learning:
     def compute_track_boundaries(self, centerline, left_widths, right_widths):
@@ -34,7 +38,8 @@ class Abstract_Learning:
         return inner_boundary, outer_boundary
     
     def __init__(self, racetrack: str):
-        self.track_name = "YasMarina"
+        self.visualization_list = []
+        self.track_name = racetrack
         self.output_folder = "results_"+self.track_name
         file = f'racetrack-database/tracks/{self.track_name}.csv'
         if not os.path.isfile(file):
@@ -86,9 +91,11 @@ class Abstract_Learning:
         return resampled_points
 
     def save_trajectory(self, trajectory):
+        self.hash = base64.b64encode(hashlib.md5(
+            str(trajectory).encode()).digest()).replace(b'=', b'a').replace(b'/', b'a').decode()
         
         os.makedirs(self.output_folder, exist_ok=True)
-        output_file = os.path.join(self.output_folder, self.track_name+".csv")
+        output_file = os.path.join(self.output_folder, self.track_name+self.hash+".csv")
 
         with open(output_file, mode='w', newline='') as csv_file:
             csv_writer = csv.writer(csv_file, delimiter='\t')
@@ -96,25 +103,29 @@ class Abstract_Learning:
 
         print(f"Trajectory saved to {output_file}")
 
+    def trajectory_update(self, velocity=15.0):
+        trajectory = self.resample_path(self.centerline, velocity)
+        self.save_trajectory(trajectory)
+        return float(len(trajectory))/100.0
+
     def run_simulation(self, track_upper_bound=100.0):
         """
         Run the simulation with the given trajectory.
         """
-        trajectory = self.resample_path(self.centerline, 15.0)
-        self.save_trajectory(trajectory)
-
+        
         N = 50
         parameters = {
             "Q": [1, 1, 1, 100],
             "R": [0.0, 0.0],
             "prediction_horizon": 8,
-            "algorithm": "deepcc",
+            "algorithm": "deepc",
             "save_folder": self.output_folder,
             "lambda_g": 10.0 * float(N) / 100.0,
             "lambda_y": [2e2] * 4,
             "N": N,
-            #"max_tracking_error": 1.0,
-            "track": self.track_name+".csv",
+            "max_tracking_error": 10.0,
+            "pacejka_D": 1.6,
+            "track": self.track_name+self.hash+".csv",
             "track_upper_bound": track_upper_bound,
         }
         obj = deepc_tracking.DEEPC_Tracking(parameters)
@@ -122,7 +133,7 @@ class Abstract_Learning:
 
     def visualize_results(self):
         visual_params = {
-            "name": "Yas Marina Circuit",
+            "name": self.track_name,
             "xwin": 225,
             "ywin": 100,
             "vehicle_length": 5,
@@ -147,3 +158,50 @@ class Abstract_Learning:
             if inner_res:
                 return False
         return True
+    
+    def is_trajectory_on_the_track(self):
+        outer_poly = Polygon(self.outer)
+        inner_poly = Polygon(self.inner)   
+        list_before_falure = [] 
+        for each in self.simulation_results:
+            list_before_falure.append(each)
+            point = Point(each.x, each.y)
+            outer_res = outer_poly.contains(point)
+            if not outer_res:
+                self.simulation_results = list_before_falure
+                return False
+            inner_res = inner_poly.contains(point)
+            if inner_res:
+                self.simulation_results = list_before_falure
+                return False
+        return True
+    
+    def add_visualization_list(self, is_trajectory_on_the_track: bool):
+        simulation_time = float(len(self.simulation_results))/100.0
+        self.visualization_list.append((is_trajectory_on_the_track, simulation_time, self.simulation_results))
+
+    def learning_visualization(self):
+        self.visualization_list.sort(
+            key=lambda x: (not x[0], x[0] and -x[1] or x[1])
+        )
+
+        visual_params = {
+            "name": self.track_name,
+            "xwin": 225,
+            "ywin": 100,
+            "vehicle_length": 5,
+            "vehicle_width": 2,
+        }
+
+        os.makedirs("img", exist_ok=True)
+        visual = graph.graph_swarm(visual_params)
+        visual.add_landscape(self.outer, "--")
+        visual.add_landscape(self.inner, "--")
+
+        for idx, each in enumerate(self.visualization_list):
+            color = plt.cm.viridis(idx / len(self.visualization_list))
+            color = matplotlib.colors.to_hex(color)
+            visual.add_state_path(each[2], color, 5*idx, f"Try {idx}")
+
+        visual.compression(10)
+        visual.generate_gif(name="img/"+self.track_name+".gif")
