@@ -12,5 +12,6 @@ if __name__ == "__main__":
 
     obj = LearningSetPoint("YasMarina")
     laptime = obj.trajectory_update(velocity=10, coefficient=100)
+    
     obj.plot_setpoints()
     

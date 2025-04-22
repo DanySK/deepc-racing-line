@@ -2,6 +2,7 @@ import learning_engine
 import learning_velocity
 import numpy as np
 from scipy.interpolate import interp1d
+from scipy.interpolate import splprep, splev
 import matplotlib.pyplot as plt
 
 class SetPoint:
@@ -16,7 +17,34 @@ class SetPoint:
         self.point = point
         self.type_desc = type_desc
         self.direction = direction
-        timestamp = 0.0
+        self.shift = 0.0
+        self.timestamp = 0.0
+
+    def set_shift(self, shift):
+        """
+        Set the shift of the set point.
+        """
+        self.shift = shift
+
+    def set_description(self, type_desc):
+        """
+        Set the description of the set point.
+        """
+        self.type_desc = type_desc
+
+    def get_position_x(self):
+        """
+        Get the position of the set point.
+        """
+        shifted_position =  self.point + self.direction * self.shift
+        return shifted_position[0]
+    
+    def get_position_y(self):
+        """
+        Get the position of the set point.
+        """
+        shifted_position =  self.point + self.direction * self.shift
+        return shifted_position[1]
 
 class LearningSetPoint(learning_velocity.LearningVelocity):
 
@@ -51,23 +79,41 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
 
         threshold = 0.01
 
-        local_series = []
+        turn_series = []
+        brake_series = []
 
         for idx in range(len(curvatures)):
+            if idx == 0:
+                continue
+            dx = centerline[idx][0] - centerline[idx - 1][0]
+            dy = centerline[idx][1] - centerline[idx - 1][1]
+            perpendicular = np.array([dy, -dx]) # Perpendicular to the centerline
+            perpendicular = perpendicular / np.linalg.norm(perpendicular)
+            direction = np.array([dx, dy]) # Direction of the centerline
+            direction = direction / np.linalg.norm(direction)
             if curvatures[idx] > threshold or curvatures[idx] < -threshold:
-                dx = centerline[idx][0] - centerline[idx - 1][0]
-                dy = centerline[idx][1] - centerline[idx - 1][1]
-                direction = np.array([dy, dx])
-                local_series.append(SetPoint(centerline[idx], direction))
+                turn_series.append(SetPoint(centerline[idx], perpendicular))
+                if len(brake_series) > 7:
+                    third_index = len(brake_series) // 4
+                    self.setpoints.append(brake_series[third_index*3]) # Mid point
+                    self.setpoints[-1].set_description("Brake")
+                brake_series.clear()
             else:
-                if len(local_series) > 3:
-                    self.setpoints.append(local_series[-1]) # Exit point
-                    self.setpoints.append(local_series[0]) # Entry point
-                if len(local_series) > 1:
+                if len(turn_series) > 3:
+                    self.setpoints.append(turn_series[0]) # Entry point
+                    self.setpoints[-1].set_description("Entry")                    
+                    
+                if len(turn_series) > 1:
                     # Add mid point                      
-                    mid_index = len(local_series) // 2
-                    self.setpoints.append(local_series[mid_index]) # Mid point
-                local_series.clear()
+                    mid_index = len(turn_series) // 2
+                    self.setpoints.append(turn_series[mid_index]) # Mid point
+                    self.setpoints[-1].set_description("Apex")
+                if len(turn_series) > 3:
+                    self.setpoints.append(turn_series[-1]) # Exit point
+                    self.setpoints[-1].set_description("Exit")
+                turn_series.clear()
+                brake_series.append(SetPoint(centerline[idx], direction))
+
 
         velocities = max_velocity - (coefficient * np.array(curvatures))
         velocities = np.maximum(velocities, 3)
@@ -129,9 +175,25 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
         plt.plot(inner_x, inner_y, label="Inner Border", color="red", linestyle="--")
 
         # Plot set points
-        setpoint_x = [sp.point[0] for sp in self.setpoints]
-        setpoint_y = [sp.point[1] for sp in self.setpoints]
+        setpoint_x = [sp.get_position_x() for sp in self.setpoints]
+        setpoint_y = [sp.get_position_y() for sp in self.setpoints]
         plt.scatter(setpoint_x, setpoint_y, label="Set Points", color="orange", marker="*")
+        # Annotate each set point with its type description
+        for sp in self.setpoints:
+            plt.text(sp.get_position_x(), sp.get_position_y(), sp.type_desc, fontsize=8, color="black", ha='center', va='center')
+
+        # Plot set points
+        #setpoint_x = [sp.point[0] for sp in self.setpoints]
+        #setpoint_y = [sp.point[1]for sp in self.setpoints]
+        #plt.scatter(setpoint_x, setpoint_y, label="Set Points", color="green", marker="*")
+
+        # Draw a spline interpolation along all set points
+        setpoint_positions = np.array([[sp.get_position_x(), sp.get_position_y()] for sp in self.setpoints])
+        tck, u = splprep([setpoint_x, setpoint_y], s=0)  # s=0 forces the spline to go through all points
+        # Generate new interpolated points
+        u_fine = np.linspace(0, 1, 5000)
+        x_smooth, y_smooth = splev(u_fine, tck)
+        plt.plot(x_smooth, y_smooth, 'r-', label='Smooth Spline')
 
         # Add labels and legend
         plt.xlabel("X")
