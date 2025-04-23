@@ -91,12 +91,15 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
             perpendicular = perpendicular / np.linalg.norm(perpendicular)
             direction = np.array([dx, dy]) # Direction of the centerline
             direction = direction / np.linalg.norm(direction)
-            if curvatures[idx] > threshold or curvatures[idx] < -threshold:
+            if (curvatures[idx] > threshold or curvatures[idx] < -threshold) and curvatures[idx - 1] * curvatures[idx] > 0:
                 turn_series.append(SetPoint(centerline[idx], perpendicular))
                 if len(brake_series) > 7:
-                    third_index = len(brake_series) // 4
-                    self.setpoints.append(brake_series[third_index*3]) # Mid point
+                    third_index = len(brake_series) // 3
+                    self.setpoints.append(brake_series[third_index]) # Speed point
+                    self.setpoints[-1].set_description("Speed")
+                    self.setpoints.append(brake_series[third_index*2]) # Brake point
                     self.setpoints[-1].set_description("Brake")
+                    
                 brake_series.clear()
             else:
                 if len(turn_series) > 3:
@@ -113,7 +116,6 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
                     self.setpoints[-1].set_description("Exit")
                 turn_series.clear()
                 brake_series.append(SetPoint(centerline[idx], direction))
-
 
         velocities = max_velocity - (coefficient * np.array(curvatures))
         velocities = np.maximum(velocities, 3)
@@ -182,13 +184,11 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
         for sp in self.setpoints:
             plt.text(sp.get_position_x(), sp.get_position_y(), sp.type_desc, fontsize=8, color="black", ha='center', va='center')
 
-        # Plot set points
-        #setpoint_x = [sp.point[0] for sp in self.setpoints]
-        #setpoint_y = [sp.point[1]for sp in self.setpoints]
-        #plt.scatter(setpoint_x, setpoint_y, label="Set Points", color="green", marker="*")
-
         # Draw a spline interpolation along all set points
-        setpoint_positions = np.array([[sp.get_position_x(), sp.get_position_y()] for sp in self.setpoints])
+        setpoint_positions = []
+        for each in self.setpoints:
+            if each.type_desc == "Speed" or each.type_desc == "Brake":
+                setpoint_positions.append((each.get_position_x(), each.get_position_y()))
         tck, u = splprep([setpoint_x, setpoint_y], s=0)  # s=0 forces the spline to go through all points
         # Generate new interpolated points
         u_fine = np.linspace(0, 1, 5000)
