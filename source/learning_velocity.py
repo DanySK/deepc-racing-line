@@ -38,7 +38,7 @@ class LearningVelocity(learning_engine.Abstract_Learning):
             if delta_heading < -2 * 0.9 * np.pi:
                 delta_heading += 2 * np.pi
             curvature = delta_heading / segment_length if segment_length != 0 else 0            
-            curvatures.append(np.abs(curvature))
+            curvatures.append(curvature)
         curvatures.append(0)
 
         return curvatures
