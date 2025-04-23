@@ -97,6 +97,12 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
 
         for idx in range(len(curvatures)):
             if idx == 0:
+                dx = centerline[1][0] - centerline[0][0]
+                dy = centerline[1][1] - centerline[0][1]
+                direction = np.array([dx, dy]) # Direction of the centerline
+                direction = direction / np.linalg.norm(direction)
+                self.setpoints.append(SetPoint(centerline[0], direction)) # Start point
+                self.setpoints[-1].set_description("Speed")
                 continue
             dx = centerline[idx][0] - centerline[idx - 1][0]
             dy = centerline[idx][1] - centerline[idx - 1][1]
@@ -128,6 +134,9 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
                     self.setpoints[-1].set_description("Exit")
                 turn_series.clear()
                 brake_series.append(SetPoint(centerline[idx], direction))
+        
+        self.setpoints.append(SetPoint(centerline[idx], direction)) # Finish point
+        self.setpoints[-1].set_description("Brake")
 
         velocities = max_velocity - (coefficient * np.array(curvatures))
         velocities = np.maximum(velocities, 3)
