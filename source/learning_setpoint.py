@@ -37,6 +37,7 @@ class SetPoint:
         Get the position of the set point.
         """
         shifted_position =  self.point + self.direction * self.shift
+        # TODO: Make a shifted position along the centerline for the central setpoint
         return shifted_position[0]
     
     def get_position_y(self):
@@ -44,7 +45,19 @@ class SetPoint:
         Get the position of the set point.
         """
         shifted_position =  self.point + self.direction * self.shift
+        # TODO: Make a shifted position along the centerline for the central setpoint
         return shifted_position[1]
+    
+    def get_directional_point_x(self, minimal_shift=1.0):
+        """
+        Get the directional point of the set point.
+        """
+        return self.point[0] + self.direction[0] * minimal_shift
+    def get_directional_point_y(self, minimal_shift=1.0):
+        """
+        Get the directional point of the set point.
+        """
+        return self.point[1] + self.direction[1] * minimal_shift
 
 class LearningSetPoint(learning_velocity.LearningVelocity):
 
@@ -102,16 +115,15 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
                     
                 brake_series.clear()
             else:
-                if len(turn_series) > 3:
+                if len(turn_series) > 2:
                     self.setpoints.append(turn_series[0]) # Entry point
                     self.setpoints[-1].set_description("Entry")                    
-                    
                 if len(turn_series) > 1:
                     # Add mid point                      
                     mid_index = len(turn_series) // 2
                     self.setpoints.append(turn_series[mid_index]) # Mid point
                     self.setpoints[-1].set_description("Apex")
-                if len(turn_series) > 3:
+                if len(turn_series) > 2:
                     self.setpoints.append(turn_series[-1]) # Exit point
                     self.setpoints[-1].set_description("Exit")
                 turn_series.clear()
@@ -159,8 +171,6 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
         """
         Plot the centerline with inline and outline borders, and mark the set points with stars.
         """
-        
-
         # Extract centerline points
         centerline = np.array(self.centerline)
         x, y = centerline[:, 0], centerline[:, 1]
@@ -184,13 +194,18 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
         for sp in self.setpoints:
             plt.text(sp.get_position_x(), sp.get_position_y(), sp.type_desc, fontsize=8, color="black", ha='center', va='center')
 
-        # Draw a spline interpolation along all set points
-        setpoint_positions = []
+        spline_setpoint_x = []
+        spline_setpoint_y = []
+
         for each in self.setpoints:
+            spline_setpoint_x.append(each.get_position_x())
+            spline_setpoint_y.append(each.get_position_y())
             if each.type_desc == "Speed" or each.type_desc == "Brake":
-                setpoint_positions.append((each.get_position_x(), each.get_position_y()))
-        tck, u = splprep([setpoint_x, setpoint_y], s=0)  # s=0 forces the spline to go through all points
-        # Generate new interpolated points
+                # Add the directional point for speed and brake setpoints
+                spline_setpoint_x.append(each.get_directional_point_x())
+                spline_setpoint_y.append(each.get_directional_point_y())
+        
+        tck, u = splprep([spline_setpoint_x, spline_setpoint_y], s=0)
         u_fine = np.linspace(0, 1, 5000)
         x_smooth, y_smooth = splev(u_fine, tck)
         plt.plot(x_smooth, y_smooth, 'r-', label='Smooth Spline')
