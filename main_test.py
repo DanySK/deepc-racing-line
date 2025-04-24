@@ -10,8 +10,13 @@ import random
 
 if __name__ == "__main__":
 
-    obj = LearningSetPoint("YasMarina")
-    laptime = obj.trajectory_update(velocity=10, coefficient=100)
-    
-    obj.plot_setpoints()
+    obj = LearningSetPoint("IMS")
+    obj.curvature_threshold = 0.001
+    obj.minimal_straight_length = 20
+    obj.minimal_velocity =60.0
+    obj.trajectory_update()
+    obj.run_simulation(track_upper_bound=100.0)
+    obj.add_visualization_list(True)
+    obj.learning_visualization()
+
     

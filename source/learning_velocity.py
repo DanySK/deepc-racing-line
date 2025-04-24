@@ -56,12 +56,10 @@ class LearningVelocity(learning_engine.Abstract_Learning):
             list of tuple: Resampled (x, y) points.
         """
 
-
         if coefficient < 0.0:
             raise Exception("Coefficient must be positive")
         if max_velocity < 0.0:
             raise Exception("Max velocity must be positive")
-
 
         curvatures = self.curvature_of_centerline(centerline)
         velocities = max_velocity - (coefficient * np.array(curvatures))
