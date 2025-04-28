@@ -16,6 +16,7 @@ class Abstract_SetPoint:
         """
         self.point = point
         self.timestamp = 0.0
+        self.max_timestamp = 0.0
         self.description = description
         dx = next_position[0] - point[0]
         dy = next_position[1] - point[1]
@@ -29,6 +30,18 @@ class Abstract_SetPoint:
         Set the description of the set point.
         """
         self.description = description
+
+    def set_safe_timestamp(self, timestamp):
+        """
+        Sets the safe timestamp for the object.
+        This method updates the object's `timestamp` and `max_timestamp` attributes
+        to the provided `timestamp` value.
+        Args:
+            timestamp (int or float): The timestamp value to set. It should represent
+                                      a valid time in seconds or another appropriate unit.
+        """        
+        self.timestamp = timestamp
+        self.max_timestamp = timestamp
 
     def set_shift(self, shift, timestamp):
         """

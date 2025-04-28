@@ -5,6 +5,7 @@ from scipy.interpolate import interp1d
 from scipy.interpolate import splprep, splev
 import matplotlib.pyplot as plt
 import source.setpoint as sp
+from deprecated import deprecated
 
 class SetPoint:
     """
@@ -61,23 +62,105 @@ class SetPoint:
         """
         return self.point[1] + self.direction[1] * minimal_shift
 
-class LearningSetPoint(learning_velocity.LearningVelocity):
+class LearningSetPoint(learning_engine.Abstract_Learning):
+
+    def curvature_of_centerline(self, centerline):
+        """
+        Calculate the curvature of a given centerline.
+        This function computes the curvature at each segment of a centerline, which is represented
+        as a list of 2D points. The curvature is calculated based on the change in heading angle
+        between consecutive segments, normalized by the segment length. The function ensures that
+        the heading angle differences are adjusted to account for angle wrapping.
+        Parameters:
+            centerline (list of tuples): A list of 2D points (x, y) representing the centerline.
+        Returns:
+            list of float: A list of curvature values for each segment of the centerline. The first
+            and last curvature values are set to 0.
+        """
+
+        
+        # Compute heading angles
+        headings = []
+        curvatures = []
+        curvatures.append(0)
+        for i in range(1, len(centerline)):
+            dx = centerline[i][0] - centerline[i - 1][0]
+            dy = centerline[i][1] - centerline[i - 1][1]
+            heading = np.arctan2(dy, dx)
+            headings.append(heading)
+
+        for i in range(1, len(headings)):
+            delta_heading = headings[i] - headings[i - 1]
+            segment_length = np.sqrt((centerline[i][0] - centerline[i - 1][0])**2 + 
+                          (centerline[i][1] - centerline[i - 1][1])**2)
+            if delta_heading > 2 * 0.9 * np.pi:
+                delta_heading -= 2 * np.pi
+            if delta_heading < -2 * 0.9 * np.pi:
+                delta_heading += 2 * np.pi
+            curvature = delta_heading / segment_length if segment_length != 0 else 0            
+            curvatures.append(curvature)
+        curvatures.append(0)
+
+        return curvatures
 
     def __init__(self, track_name):
         """
-        Initialize the LearningSetPoint object with a track name.
+        Initializes the learning setpoint object with the specified track name and default parameters.
+        Args:
+            track_name (str): The name of the track for which the setpoints and trajectory will be generated.
+        Attributes:
+            setpoints (list): A list to store the generated setpoints.
+            curvature_threshold (float): The threshold for curvature to distinguish between straight and curved segments.
+            minimal_straight_length (int): The minimum length of a straight segment to be considered valid.
+            minimal_velocity (float): The minimum velocity for the trajectory.
+            initial_velocity (float): The initial velocity to be optimized.
+            frequency (float): The frequency at which the trajectory is sampled.
+            is_setpoints_generated (bool): Flag indicating whether the setpoints have been generated.
+            is_path_generated (bool): Flag indicating whether the path has been generated.
+            is_trajectory_generated (bool): Flag indicating whether the trajectory has been generated.
         """
+        
         super().__init__(track_name)
         self.setpoints = []
         self.curvature_threshold = 0.01
-        self.minimal_straight_length = 7 #Int: number of points
+        self.minimal_straight_length = 7
         self.minimal_velocity = 10.0
+        self.initial_velocity = 10.0 # Variable to be optimized
         self.frequency = 100.0
         self.is_setpoints_generated = False
         self.is_path_generated = False
         self.is_trajectory_generated = False
 
     def generate_setpoints(self):
+        """
+        Generates a sequence of setpoints based on the curvature of the centerline.
+        This method processes the centerline and its curvature to generate a series of 
+        setpoints for a vehicle's trajectory. The setpoints include straight-line speed 
+        points, braking points, and cornering points (entry, apex, and exit). The method 
+        ensures that the setpoints are generated only once unless explicitly cleared.
+        Steps:
+        1. Clears existing setpoints if they are already generated.
+        2. Computes the curvature of the centerline.
+        3. Iterates through the curvature data to identify straight and cornering segments.
+        4. Adds appropriate setpoints for straight-line speed, braking, and cornering 
+           (entry, apex, and exit) based on curvature thresholds and segment lengths.
+        5. Calculates safe timestamps for each setpoint based on distance and minimal velocity.
+        Attributes:
+            self.centerline (list): The centerline of the track as a list of points.
+            self.curvature_threshold (float): The threshold to determine significant curvature.
+            self.minimal_straight_length (int): The minimum length of a straight segment.
+            self.minimal_velocity (float): The minimal velocity used for timestamp calculation.
+            self.setpoints (list): A list to store the generated setpoints.
+            self.is_setpoints_generated (bool): A flag indicating whether setpoints are already generated.
+        Raises:
+            ValueError: If the centerline or curvature data is invalid.
+        Returns:
+            None
+        """
+
+        if self.is_setpoints_generated == True:
+            self.setpoints.clear()
+            print("Setpoints cleared.")
         crl = self.centerline
         curvatures = self.curvature_of_centerline(crl)       
 
@@ -97,8 +180,8 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
                     speed_index = brake_series[len(brake_series) // 3]
                     brake_index = brake_series[len(brake_series) // 3 * 2]
 
-                    self.setpoints.append(sp.Corner_SetPoint(crl[speed_index], crl[speed_index+1], "Speed")) # Speed point
-                    self.setpoints.append(sp.Corner_SetPoint(crl[brake_index], crl[brake_index+1], "Brake")) # Brake point
+                    self.setpoints.append(sp.Straight_SetPoint(crl[speed_index], crl[speed_index+1], "Speed")) # Speed point
+                    self.setpoints.append(sp.Straight_SetPoint(crl[brake_index], crl[brake_index+1], "Brake")) # Brake point
                 brake_series.clear()
 
             else:
@@ -109,7 +192,7 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
                     mid_index = turn_series[len(turn_series) // 2]
                     self.setpoints.append(sp.Corner_SetPoint(crl[mid_index], crl[mid_index+1], "Apex")) # Mid point
                 if len(turn_series) > 2:
-                    self.setpoints.append(sp.Corner_SetPoint(crl[turn_series[-1]], crl[turn_series[-1]+1], "Exit")) # Entry point
+                    self.setpoints.append(sp.Corner_SetPoint(crl[turn_series[-1]], crl[turn_series[-1]+1], "Exit")) # Exit point
                 turn_series.clear()
                 brake_series.append(idx)
         
@@ -118,11 +201,25 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
             if not idx == 0:
                 distance = np.linalg.norm(np.array([self.setpoints[idx].get_position_x(), self.setpoints[idx].get_position_y()]) - np.array([self.setpoints[idx-1].get_position_x(), self.setpoints[idx-1].get_position_y()]))
                 time = distance / self.minimal_velocity
-                self.setpoints[idx].set_shift(0.0, time)
+                self.setpoints[idx].set_safe_timestamp(time)
                 
         self.is_setpoints_generated = True
 
     def generate_path(self):
+        """
+        Generates a smooth path based on the setpoints using spline interpolation.
+        This method uses the setpoints to create a smooth path by interpolating 
+        their positions with a spline. If the setpoints have not been generated 
+        prior to calling this method, an exception is raised. The generated path 
+        is stored as a numpy array in the `self.path` attribute.
+        Raises:
+            Exception: If setpoints have not been generated before calling this method.
+        Attributes:
+            self.path (np.ndarray): A 2D numpy array containing the x and y coordinates 
+                                    of the generated smooth path.
+            self.is_path_generated (bool): Set to True after the path is successfully generated.
+        """
+
         spline_setpoint_x = []
         spline_setpoint_y = []
 
@@ -144,8 +241,22 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
 
     def plot_path(self):
         """
-        Plot the path of the set points.
+        Plots the generated path along with set points, borders, and annotations.
+        This method visualizes the path, set points, and the inner and outer borders
+        of the area. It raises an exception if the path has not been generated prior
+        to calling this method.
+        Raises:
+            Exception: If the path has not been generated (`self.is_path_generated` is False).
+        The plot includes:
+            - The path, displayed as a blue line.
+            - Set points, displayed as orange star markers, annotated with their descriptions.
+            - Outer and inner borders, displayed as green and red dashed lines, respectively.
+        The plot is labeled with axes titles, a legend, and a grid, and it ensures
+        equal scaling for both axes.
+        Note:
+            This method uses the `matplotlib.pyplot` library for plotting.
         """
+        
         if self.is_path_generated == False:
             raise Exception("Path must be generated before plotting.")
         
@@ -177,38 +288,49 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
         plt.axis("equal")
 
         # Show the plot
-        plt.show()
+        plt.show()  
 
-    def generate_trajectory(self):
+    def resample_path_segment(self, segment: np.ndarray, duration: float, initial_velocity: float) -> np.ndarray:
         """
-        Generate the trajectory of the set points.
+        Resample a given path segment to match a specified duration and initial velocity.
+        This function adjusts the sampling of a path segment such that the resulting
+        path adheres to a desired duration and initial velocity, while maintaining
+        smooth transitions between points.
+        Args:
+            segment (np.ndarray): A 2D array of shape (N, D) representing the path segment,
+                                  where N is the number of points and D is the dimensionality
+                                  of each point.
+            duration (float): The desired duration for traversing the path segment (in seconds).
+            initial_velocity (float): The initial velocity at the start of the path segment.
+        Returns:
+            tuple:
+                - np.ndarray: A 2D array of shape (M, D) representing the resampled path segment,
+                              where M is the number of resampled points.
+                - float: The final velocity at the end of the path segment.
+        Notes:
+            - The function computes the cumulative arc length of the input segment and uses
+              kinematic equations to determine the desired arc lengths at each resampled point.
+            - Linear interpolation is performed between points in the original segment to
+              compute the resampled points.
+            - The `self.frequency` attribute is used to determine the number of samples
+              based on the desired duration.
         """
-        if self.is_path_generated == False:
-            raise Exception("Path must be generated before generating the trajectory.")
         
-        # Generate trajectory
-        trajectory = []
-
-        
-    
-
-    def trajectory_update(self, velocity=15.0, coefficient = 0.0):
-        trajectory = self.resample_path(self.centerline, velocity, coefficient)
-        self.save_trajectory(trajectory)
-        return float(len(trajectory))/100.0
-    
-
-    def resample_path_segment(self, segment: np.ndarray, num_samples: int) -> np.ndarray:
-        """
-        Resample a path segment to a fixed number of points based on arc length.
-        """
         # Compute cumulative arc length
         deltas = np.diff(segment, axis=0)
         segment_lengths = np.linalg.norm(deltas, axis=1)
         arc_lengths = np.insert(np.cumsum(segment_lengths), 0, 0)
 
         total_length = arc_lengths[-1]
-        desired_lengths = np.linspace(0, total_length, num_samples)
+
+        acceleration = 2.0 * (total_length - initial_velocity * duration) / (duration ** 2)
+        final_velocity = initial_velocity + acceleration * duration
+        num_samples = int(duration * self.frequency)
+
+        desired_lengths = []
+        for i in range(num_samples):
+            instant_length = initial_velocity * i / self.frequency + 0.5 * acceleration * (i / self.frequency) ** 2
+            desired_lengths.append(instant_length)
 
         resampled = [segment[0]]
         j = 1
@@ -225,8 +347,7 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
             p = (1 - t) * segment[j-1] + t * segment[j]
             resampled.append(p)
         
-        return np.array(resampled)
-
+        return np.array(resampled), final_velocity
 
     def generate_trajectory(self):
         """
@@ -255,6 +376,8 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
 
         result = []
 
+        instant_velocity = self.initial_velocity
+
         for i in range(len(matched_indices) - 1):
             idx_start = int(matched_indices[i])
             idx_end = int(matched_indices[i + 1])
@@ -262,9 +385,8 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
             segment = self.path.T[idx_start:idx_end+1]
 
             duration = self.setpoints[i+1].timestamp
-            num_samples = int(duration * self.frequency)
             
-            resampled_segment = self.resample_path_segment(segment, num_samples)
+            resampled_segment, instant_velocity = self.resample_path_segment(segment, duration, instant_velocity)
             result.append(resampled_segment)
 
         # Add final setpoint to close path
@@ -274,8 +396,41 @@ class LearningSetPoint(learning_velocity.LearningVelocity):
         self.is_trajectory_generated = True
 
     def trajectory_update(self):
-        self.generate_setpoints()
+        """
+        Updates the trajectory by generating a new path, creating a trajectory based on the path,
+        saving the trajectory, and returning the trajectory length as a scaled float.
+        This method performs the following steps:
+        1. Generates a new path using `generate_path`.
+        2. Creates a trajectory based on the generated path using `generate_trajectory`.
+        3. Saves the generated trajectory using `save_trajectory`.
+        4. Returns the length of the trajectory divided by 100.0 as a float.
+        Returns:
+            float: The length of the trajectory divided by 100.0.
+        """
+
         self.generate_path()
         self.generate_trajectory()
         self.save_trajectory(self.trajectory)
         return float(len(self.trajectory))/100.0
+    
+    @deprecated
+    def velocity_optimization_vector(self):
+        self.generate_setpoints()
+        vector = [self.initial_velocity]
+        for idx, each in enumerate(self.setpoints):
+            if idx == 0:
+                continue
+            vector.append(each.timestamp)
+        return vector
+    
+    @deprecated
+    def trajectory_random_update(self):
+        self.generate_setpoints()
+        
+        for each in self.setpoints:
+            each.set_random_shift()        
+        self.generate_path()
+        self.generate_trajectory()
+        self.save_trajectory(self.trajectory)
+        return float(len(self.trajectory))/100.0
+    
