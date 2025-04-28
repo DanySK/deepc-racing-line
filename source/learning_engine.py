@@ -152,8 +152,8 @@ class Abstract_Learning:
             "track_upper_bound": track_upper_bound,
         }
         obj = deepc_tracking.DEEPC_Tracking(parameters)
-        self.is_error = obj.state.is_error()
         self.simulation_results = obj.trajectory_tracking()
+        self.is_error = obj.state.is_error()
     
     def is_trajectory_on_the_track(self):
         """
@@ -166,7 +166,7 @@ class Abstract_Learning:
             bool: True if the trajectory stays within the track boundaries, False otherwise.
         """
 
-        if not self.is_error:
+        if self.is_error:
             return False
         outer_poly = Polygon(self.outer)
         inner_poly = Polygon(self.inner)   
