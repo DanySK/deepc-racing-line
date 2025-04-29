@@ -43,7 +43,7 @@ class Abstract_SetPoint:
         self.timestamp = timestamp
         self.max_timestamp = timestamp
 
-    def set_shift(self, shift, timestamp):
+    def set_shift(self, shift):
         """
         Set the shift of the set point.
         """
@@ -75,12 +75,11 @@ class Straight_SetPoint(Abstract_SetPoint):
         super().__init__(point, next_position, description)
         self.directionalshift = 0.0
 
-    def set_shift(self, shift, timestamp):
+    def set_shift(self, shift):
         """
         Set the directional shift of the set point.
         """
         self.directionalshift = shift
-        self.timestamp = timestamp
 
     def get_position_x(self):
         """
@@ -102,13 +101,13 @@ class Straight_SetPoint(Abstract_SetPoint):
         """
         Get the directional point of the set point.
         """
-        return self.point[0] + self.direction[0] * minimal_shift
+        return self.get_position_x() + self.direction[0] * minimal_shift
     
     def get_directional_subpoint_y(self, minimal_shift=0.1):
         """
         Get the directional point of the set point.
         """
-        return self.point[1] + self.direction[1] * minimal_shift
+        return self.get_position_y() + self.direction[1] * minimal_shift
         
 class Corner_SetPoint(Straight_SetPoint):
     """
@@ -122,12 +121,11 @@ class Corner_SetPoint(Straight_SetPoint):
         super().__init__(point, next_position, description)
         self.orthogonalshift = 0.0
     
-    def set_shift(self, shift, timestamp):
+    def set_shift(self, shift):
         """
         Set the orthogonal shift of the set point.
         """
         self.orthogonalshift = shift
-        self.timestamp = timestamp
 
     def get_position_x(self):
         """
