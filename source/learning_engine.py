@@ -153,6 +153,7 @@ class Abstract_Learning:
         }
         obj = deepc_tracking.DEEPC_Tracking(parameters)
         self.simulation_results = obj.trajectory_tracking()
+        self.rss = obj.rss
         self.is_error = obj.state.is_error()
     
     def is_trajectory_on_the_track(self):
