@@ -8,8 +8,21 @@ import source.setpoint as sp
 import source.universal_setpoint as usp
 import source.learning_setpoint as learning_setpoint
 from deprecated import deprecated
+import base64
+import hashlib
+import os
+import csv
+import copy
 
 class LearningUniversalSetPoint(learning_setpoint.LearningSetPoint):
+
+    def __init__(self, track_name: str):
+        super().__init__(track_name)
+        self.orthogonalshift_max = 10.0
+        self.timeshare_max = 0.2
+        self.output_folder += "Gens"
+        self.last_changed_setpoint = None
+        self.last_initial_velocity = None
 
     def distance_of_centerline(self, index) -> float:
         """
@@ -98,5 +111,107 @@ class LearningUniversalSetPoint(learning_setpoint.LearningSetPoint):
                 distance = np.linalg.norm(np.array([self.setpoints[idx].get_position_x(), self.setpoints[idx].get_position_y()]) - np.array([self.setpoints[idx-1].get_position_x(), self.setpoints[idx-1].get_position_y()]))
                 time = distance / self.minimal_velocity
                 self.setpoints[idx].set_safe_timestamp(time)
+                self.setpoints[idx].id = idx
                 
         self.is_setpoints_generated = True
+
+    def mutation_timestamp(self, number, random_number: float):
+        """
+        Mutates the timestamp of a setpoint.
+        This method adjusts the timestamp of a specific setpoint by reducing it by a 
+        fraction of its current value. The fraction is determined by a random number 
+        scaled by the `timeshare_max` attribute.
+        Args:
+            number (int): The index of the setpoint to mutate.
+            random_number (float): A random value between 0 and 1 used to scale the mutation.
+        Attributes:
+            self.setpoints (list): A list of setpoints with their timestamps.
+            self.timeshare_max (float): The maximum fraction of the timestamp that can be adjusted.
+        Returns:
+            None
+        """
+        if number == 0:
+            self.last_initial_velocity = self.initial_velocity
+            self.last_changed_setpoint = None
+            step = random_number * self.initial_velocity * self.timeshare_max
+            self.initial_velocity -= step
+        else:
+            self.last_changed_setpoint = copy.copy(self.setpoints[number])
+            self.last_initial_velocity = None
+
+            step = random_number * self.setpoints[number].timestamp * self.timeshare_max
+            self.setpoints[number].timestamp -= step
+
+    def mutation_shift(self, number, random_number: float, perpendicular=True):
+        """
+        Mutates the shift of a setpoint.
+        This method modifies the shift of a setpoint based on the given parameters.
+        Attributes:
+            self.setpoints (list): A list of setpoints with their shifts.
+        Returns:
+            None
+        """
+
+        self.last_changed_setpoint = copy.copy(self.setpoints[number])
+        self.last_initial_velocity = None
+
+        if perpendicular:
+            shift = random_number * self.orthogonalshift_max * 2 - self.orthogonalshift_max
+            self.setpoints[number].orthogonalshift = shift
+        else:
+            if number > 0:
+                lower = self.setpoints[number-1].disntance_from_start
+            else:
+                lower = 0.0
+            if number < len(self.setpoints) - 1:
+                upper = self.setpoints[number+1].disntance_from_start
+            else:
+                upper = self.setpoints[number].disntance_from_start
+            absolute_shift = random_number * (upper - lower) + lower
+            relative_shift = absolute_shift - self.setpoints[number].disntance_from_start
+            self.setpoints[number].directionalshift = relative_shift
+        self.setpoints[number].update_shifted_position()
+
+    def save_trajectory(self, trajectory):
+        '''
+        Saves the setpoint parameters of a trajectory to a CSV file with a unique hash-based filename.
+        This method generates a unique hash for the trajectory's setpoint parameters, encodes it in 
+        base64, and uses it to create a filename. The trajectory data is then saved to a CSV file 
+        in the specified output folder.
+            - Extracts parameters from each setpoint in `self.setpoints`.
+            - Generates a unique hash for the setpoint parameters using MD5 and encodes it in base64.
+            - Saves the setpoint parameters to a CSV file in the specified output folder, using a 
+            None
+        Raises:
+            OSError: If there is an issue creating the output folder or writing to the file.
+        Example:
+            >>> obj = YourClass()
+            >>> obj.save_trajectory()
+            Trajectory saved to /path/to/output_folder/track_name<hash>.csv
+        '''
+        super().save_trajectory(trajectory)
+
+        setpoint_params = []
+        for each in self.setpoints:
+            setpoint_params.append(each.get_parameters())
+
+        output_file = os.path.join(self.output_folder, self.track_name+"Gens"+self.hash+".csv")
+
+        with open(output_file, mode='w', newline='') as csv_file:
+            csv_writer = csv.writer(csv_file, delimiter='\t')
+            csv_writer.writerows(setpoint_params)
+
+        print(f"Trajectory saved to {output_file}")
+
+    def restore_last_mutation(self):
+        if self.last_initial_velocity is not None:
+            self.initial_velocity = self.last_initial_velocity
+            self.last_initial_velocity = None
+            self.last_changed_setpoint = None
+        elif self.last_changed_setpoint is not None:
+            id = self.last_changed_setpoint.id
+            self.setpoints[id] = copy.copy(self.last_changed_setpoint)
+            self.last_changed_setpoint = None
+            self.last_initial_velocity = None
+        else:
+            raise Exception("No mutation to restore. The last_changed_setpoint is None.")

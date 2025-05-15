@@ -26,6 +26,15 @@ class Universal_SetPoint:
         self.description = description
 
         self.minimal_shift = 0.1
+        self.id = 0
+
+    def get_parameters(self):
+        param_list = []
+        param_list.append(self.disntance_from_start)
+        param_list.append(self.directionalshift)
+        param_list.append(self.orthogonalshift)
+        param_list.append(self.timestamp)
+        return param_list
 
     def update_shifted_position(self):
 
