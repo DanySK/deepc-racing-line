@@ -36,8 +36,13 @@ if __name__ == "__main__":
     random_ints = list(rng.integers(0, set_points_number, number_of_attempts))
     random_doubles = list(rng.uniform(0.0,1.0, number_of_attempts))
     random_doubles_for_action = list(rng.uniform(0.0,1.0, number_of_attempts))
+
+    random_ints = list(rng.integers(0, set_points_number, number_of_attempts)) + random_ints
+    random_doubles = list(rng.uniform(0.0,1.0, number_of_attempts)) + random_doubles
+    random_doubles_for_action = list(rng.uniform(0.0,1.0, number_of_attempts)) + random_doubles_for_action
+
     action = float(random_doubles_for_action.pop())
-    for i in range(600):
+    for i in range(2999):
         is_the_timestamp_mutation = i < 500 or action < 0.5
 
         if is_the_timestamp_mutation:
@@ -53,11 +58,13 @@ if __name__ == "__main__":
         if is_the_timestamp_mutation:
             if car_is_on_track:
                 laptime_list.append(new_laptime)
+                obj.add_visualization_list(True)
                 state_rss = new_rss
                 continue
         else:
             if new_rss < state_rss and car_is_on_track:
-                new_rss = obj.rss
+                state_rss = obj.rss
+                obj.add_visualization_list(True)
                 laptime_list.append(laptime_list[-1])
                 continue
 
@@ -74,4 +81,8 @@ if __name__ == "__main__":
     plt.yscale('log')
     plt.grid(True)
     plt.savefig("img/mix_progress.pdf")
+
+    # Generate anilmation
+    obj.visualization_list = obj.visualization_list[-1:]
+    obj.learning_visualization()
 
