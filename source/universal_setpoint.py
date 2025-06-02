@@ -28,6 +28,31 @@ class Universal_SetPoint:
         self.minimal_shift = 0.1
         self.id = 0
 
+    def recombination(self, other):
+        """
+        Recombination of two set points.
+        """
+        
+        # Check if id and distance_from_start are the same
+        if self.id != other.id:
+            raise ValueError("Set points must have the same id for recombination.")
+        
+        # Check timestamp
+        common_timestamp = (self.timestamp + other.timestamp) / 2.0
+        self.timestamp = common_timestamp
+
+        # Check directionalshift
+        if self.directionalshift == 0.0:
+            self.directionalshift = other.directionalshift
+        elif other.directionalshift != 0.0:
+            self.directionalshift = (self.directionalshift + other.directionalshift) / 2.0
+
+        # Check orthogonalshift
+        if self.orthogonalshift == 0.0:
+            self.orthogonalshift = other.orthogonalshift
+        elif other.orthogonalshift != 0.0:
+            self.orthogonalshift = (self.orthogonalshift + other.orthogonalshift) / 2.0
+
     def get_parameters(self):
         param_list = []
         param_list.append(self.disntance_from_start)
