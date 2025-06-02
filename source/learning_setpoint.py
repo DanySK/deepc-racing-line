@@ -127,6 +127,7 @@ class LearningSetPoint(learning_engine.Abstract_Learning):
         self.minimal_velocity = 10.0
         self.initial_velocity = 10.0 # Variable to be optimized
         self.frequency = 100.0
+        self.laptime = 0.0
         self.is_setpoints_generated = False
         self.is_path_generated = False
         self.is_trajectory_generated = False
@@ -411,7 +412,8 @@ class LearningSetPoint(learning_engine.Abstract_Learning):
         self.generate_path()
         self.generate_trajectory()
         self.save_trajectory(self.trajectory)
-        return float(len(self.trajectory))/100.0
+        self.laptime = float(len(self.trajectory))/self.frequency
+        return self.laptime
     
     @deprecated
     def velocity_optimization_vector(self):
