@@ -94,6 +94,8 @@ class Abstract_Learning:
         
         self.outer, self.inner = self.compute_track_boundaries(self.centerline, w_left, w_right)
 
+
+
     def save_trajectory(self, trajectory):
         """
         Saves a given trajectory to a CSV file with a unique hash-based filename.
@@ -176,12 +178,9 @@ class Abstract_Learning:
             list_before_falure.append(each)
             point = Point(each.x, each.y)
             outer_res = outer_poly.contains(point)
-            if not outer_res:
-                self.simulation_results = list_before_falure
-                return False
             inner_res = inner_poly.contains(point)
-            if inner_res:
-                self.simulation_results = list_before_falure
+            if (inner_res and outer_res) or ((not inner_res) and (not outer_res)):
+                #self.simulation_results = list_before_falure
                 return False
         return True
     

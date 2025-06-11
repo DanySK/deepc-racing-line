@@ -131,6 +131,7 @@ class LearningSetPoint(learning_engine.Abstract_Learning):
         self.is_setpoints_generated = False
         self.is_path_generated = False
         self.is_trajectory_generated = False
+        self.is_error = False
 
     def generate_setpoints(self):
         """
@@ -263,6 +264,15 @@ class LearningSetPoint(learning_engine.Abstract_Learning):
         
         # Plot the path
         plt.plot(self.path[0], self.path[1], label="Path", color="blue")
+
+        # Optionally plot the simulation result if available
+        if False:
+            x_plot = []
+            y_plot = []
+            for each in self.simulation_results:
+                x_plot.append(each.x)
+                y_plot.append(each.y)
+            plt.plot(x_plot, y_plot, label="Simulation Result", color="purple", linewidth=2, alpha=0.7)
 
         # Plot set points
         setpoint_x = [sp.get_position_x() for sp in self.setpoints]

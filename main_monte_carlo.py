@@ -41,8 +41,9 @@ if __name__ == "__main__":
     random_doubles = list(rng.uniform(0.0,1.0, number_of_attempts)) + random_doubles
     random_doubles_for_action = list(rng.uniform(0.0,1.0, number_of_attempts)) + random_doubles_for_action
 
-    action = float(random_doubles_for_action.pop())
+    
     for i in range(2999):
+        action = float(random_doubles_for_action.pop())
         is_the_timestamp_mutation = i < 500 or action < 0.5
 
         if is_the_timestamp_mutation:
