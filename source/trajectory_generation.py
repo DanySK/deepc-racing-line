@@ -477,7 +477,7 @@ class TrajectoryGeneration:
         for idx, each in enumerate(self.setpoints):
             each.update_shifted_position()
             if not idx == 0:
-                distance = np.linalg.norm(np.array([self.setpoints[idx].get_position_x(), self.setpoints[idx].get_position_y()]) - np.array([self.setpoints[idx-1].get_position_x(), self.setpoints[idx-1].get_position_y()]))
+                distance = self.setpoints[idx].get_distance_from_start() - self.setpoints[idx-1].get_distance_from_start()
                 time = distance / self.minimal_velocity
                 self.setpoints[idx].set_safe_timestamp(time)
                 self.setpoints[idx].id = idx

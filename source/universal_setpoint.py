@@ -109,6 +109,9 @@ class Universal_SetPoint:
     def get_nd_position(self):
         return np.array(self.shifted_position)
     
+    def get_distance_from_start(self):
+        return self.disntance_from_start + self.directionalshift
+    
     def set_safe_timestamp(self, timestamp: float):
         """
         Set the timestamp to a safe value.
