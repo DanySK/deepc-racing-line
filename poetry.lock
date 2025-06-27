@@ -987,6 +987,26 @@ dev = ["abi3audit", "black (==24.10.0)", "check-manifest", "coverage", "packagin
 test = ["pytest", "pytest-xdist", "setuptools"]
 
 [[package]]
+name = "pygad"
+version = "3.4.0"
+description = "PyGAD: A Python Library for Building the Genetic Algorithm and Training Machine Learning Algoithms (Keras & PyTorch)."
+optional = false
+python-versions = ">=3"
+groups = ["main"]
+files = [
+    {file = "pygad-3.4.0-py3-none-any.whl", hash = "sha256:e6b5315e3bdc7fc7f2a1d18cc71ab7592f026f9c249ffe8a8c0d4bb6b0e91127"},
+    {file = "pygad-3.4.0.tar.gz", hash = "sha256:89d9f95ee2977bf25c98dec18b1f86cc7788e2edb8c263c2f0386d05a3c25aec"},
+]
+
+[package.dependencies]
+cloudpickle = "*"
+matplotlib = "*"
+numpy = "*"
+
+[package.extras]
+deep-learning = ["keras", "torch"]
+
+[[package]]
 name = "pynisher"
 version = "1.0.10"
 description = "A library to limit the resources used by functions using subprocesses"
@@ -1708,4 +1728,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13"
-content-hash = "50452f66a2d432549d1ddf3b1362c35148409b4aff82a0cf5b86b82ffa5c87fd"
+content-hash = "19da69c07ae2967b45c173773356a6c76acdca82347d6f7fc26107f3b58891f0"

@@ -20,6 +20,7 @@ class LearningUniversalSetPoint(learning_setpoint.LearningSetPoint):
         super().__init__(track_name)
         self.orthogonalshift_max = 10.0
         self.timeshare_max = 0.2
+        self.initial_velocity_min = self.initial_velocity
         self.output_folder += "Gens"
         self.last_changed_setpoint = None
         self.last_initial_velocity = None
@@ -36,6 +37,19 @@ class LearningUniversalSetPoint(learning_setpoint.LearningSetPoint):
         for i in range(1, index + 1):
             distance += np.linalg.norm(np.array(self.centerline[i]) - np.array(self.centerline[i - 1]))
         return distance
+
+    def compute_constant_timestamp(self):
+        if self.is_setpoints_generated == False:
+            raise ValueError("Setpoints have not been generated yet. Call generate_setpoints() first.")
+        
+        for idx, each in enumerate(self.setpoints):
+            each.update_shifted_position()
+            if not idx == 0:
+                distance = np.linalg.norm(np.array([self.setpoints[idx].get_position_x(), self.setpoints[idx].get_position_y()]) - np.array([self.setpoints[idx-1].get_position_x(), self.setpoints[idx-1].get_position_y()]))
+                time = distance / self.minimal_velocity
+                self.setpoints[idx].set_safe_timestamp(time)
+                self.setpoints[idx].id = idx
+
 
     def generate_setpoints(self):
         """
@@ -105,15 +119,9 @@ class LearningUniversalSetPoint(learning_setpoint.LearningSetPoint):
                 brake_series.append(idx)
         
         self.setpoints.append(usp.Universal_SetPoint(crl, self.distance_of_centerline(idx), "Brake")) # Finish point
-        for idx, each in enumerate(self.setpoints):
-            each.update_shifted_position()
-            if not idx == 0:
-                distance = np.linalg.norm(np.array([self.setpoints[idx].get_position_x(), self.setpoints[idx].get_position_y()]) - np.array([self.setpoints[idx-1].get_position_x(), self.setpoints[idx-1].get_position_y()]))
-                time = distance / self.minimal_velocity
-                self.setpoints[idx].set_safe_timestamp(time)
-                self.setpoints[idx].id = idx
-                
+        
         self.is_setpoints_generated = True
+        self.compute_constant_timestamp()
 
     def mutation_timestamp(self, number, random_number: float):
         """
@@ -142,6 +150,7 @@ class LearningUniversalSetPoint(learning_setpoint.LearningSetPoint):
             step = random_number * self.setpoints[number].timestamp * self.timeshare_max
             self.setpoints[number].timestamp -= step
 
+    
     def mutation_shift(self, number, random_number: float, perpendicular=True):
         """
         Mutates the shift of a setpoint.
