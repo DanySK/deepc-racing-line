@@ -31,20 +31,23 @@ class TrajectoryGeneration:
             position_mutation_step_in: float = 0.2,
             ):
         """
-        Initializes the learning engine with the specified racetrack.
+        Initializes the trajectory generation object for a given racetrack.
+        This constructor loads the racetrack data from a CSV file, sets up track boundaries, 
+        and initializes various parameters for trajectory generation, such as curvature thresholds, 
+        velocity constraints, and mutation steps. 
+        It also prepares internal state variables for further trajectory processing and visualization.
         Args:
-            racetrack (str): The name of the racetrack to be loaded.
-        Attributes:
-            visualization_list (list): A list to store visualization data.
-            track_name (str): The name of the racetrack.
-            output_folder (str): The folder where results for the racetrack will be stored.
-            centerline (list): A list of points representing the centerline of the racetrack.
-            outer (list): A list of points representing the outer boundary of the racetrack.
-            inner (list): A list of points representing the inner boundary of the racetrack.
+            racetrack (str): Name of the racetrack to load (CSV file should exist in 'racetrack-database/tracks/').
+            curvature_threshold_in (float, optional): Threshold for detecting curvature changes in the track. Defaults to 0.01.
+            minimal_straight_length_in (int, optional): Minimum number of points to consider a segment as a straight. Defaults to 7.
+            minimal_velocity_in (float, optional): Minimum allowed velocity along the trajectory. Defaults to 10.0.
+            initial_velocity_in (float, optional): Initial velocity at the start of the trajectory. Defaults to 10.0.
+            time_mutation_step_in (float, optional): Step size for time mutation during optimization. Defaults to 0.2.
+            position_mutation_step_in (float, optional): Step size for position mutation during optimization. Defaults to 0.2.
         Raises:
-            FileNotFoundError: If the racetrack file does not exist.
-        The method reads the racetrack data from a CSV file, extracts the centerline
-        and boundary widths, and computes the outer and inner track boundaries.
+            FileNotFoundError: If the specified racetrack CSV file does not exist.
+        Returns:
+            None
         """
         self.visualization_list = []
         self.track_name = racetrack
@@ -85,21 +88,21 @@ class TrajectoryGeneration:
 
     def compute_track_boundaries(self, centerline, left_widths, right_widths):
         """
-        Computes the inner and outer boundaries of a track based on the centerline 
-        and the widths to the left and right of the centerline.
-        Parameters:
-            centerline (array-like): A 2D array or list of shape (n, 2) representing 
-                                     the coordinates of the track's centerline.
-            left_widths (array-like): A 1D array or list of length n representing 
-                                      the distances from the centerline to the left boundary.
-            right_widths (array-like): A 1D array or list of length n representing 
-                                       the distances from the centerline to the right boundary.
+        Computes the inner and outer boundaries of a track given its centerline 
+        and the widths to the left and right at each point.
+        This function calculates the boundaries of a track by offsetting 
+        the centerline points by the specified left and right widths along 
+        the normal direction at each point.
+        The normals are computed by rotating the tangent 
+        vectors of the centerline 90 degrees counterclockwise.
+        Args:
+            centerline (array-like): An (N, 2) array of (x, y) coordinates representing the track's centerline.
+            left_widths (array-like): A 1D array of length N specifying the distance from each centerline point to the outer (left) boundary.
+            right_widths (array-like): A 1D array of length N specifying the distance from each centerline point to the inner (right) boundary.
         Returns:
-            tuple: A tuple containing two 2D numpy arrays:
-                - inner_boundary: The coordinates of the inner (right) boundary.
-                - outer_boundary: The coordinates of the outer (left) boundary.
+            tuple: A tuple (inner_boundary, outer_boundary), where each is an (N, 2) array of (x, y) coordinates representing the inner (right) and outer (left) track boundaries, respectively.
         """
-
+        
         centerline = np.array(centerline)
         left_widths = np.array(left_widths)
         right_widths = np.array(right_widths)
@@ -119,18 +122,15 @@ class TrajectoryGeneration:
     
     def curvature_of_centerline(self, centerline):
         """
-        Calculate the curvature of a given centerline.
-        This function computes the curvature at each segment of a centerline, which is represented
-        as a list of 2D points. The curvature is calculated based on the change in heading angle
-        between consecutive segments, normalized by the segment length. The function ensures that
-        the heading angle differences are adjusted to account for angle wrapping.
-        Parameters:
-            centerline (list of tuples): A list of 2D points (x, y) representing the centerline.
+        Computes the curvature at each point along a given centerline.
+        This function calculates the heading angles between consecutive points on the centerline,
+        then computes the curvature as the change in heading angle divided by the segment length.
+        The curvature at the start and end points is set to zero.
+        Args:
+            centerline (list of tuple or list): A sequence of (x, y) coordinates representing the centerline.
         Returns:
-            list of float: A list of curvature values for each segment of the centerline. The first
-            and last curvature values are set to 0.
+            list of float: A list of curvature values for each point along the centerline.
         """
-
         
         # Compute heading angles
         headings = []
@@ -158,15 +158,14 @@ class TrajectoryGeneration:
      
     def is_trajectory_on_the_track(self):
         """
-        Checks if the trajectory of the simulation results stays within the track boundaries.
-        The method verifies whether the points in `self.simulation_results` are within the 
-        boundaries defined by `self.outer` (outer boundary) and `self.inner` (inner boundary). 
-        If a point is found outside the outer boundary or inside the inner boundary, the 
-        simulation results are truncated up to the point of failure, and the method returns False.
+        Checks whether the trajectory generated by the simulation stays within the track boundaries.
+        This function iterates through the simulation results and verifies that each point of the trajectory
+        lies within the area defined by the outer and inner polygons of the track. If any point is found to be
+        outside the valid track area (either outside both polygons or inside both polygons), the function returns False.
+        If all points are valid, it returns True.
         Returns:
-            bool: True if the trajectory stays within the track boundaries, False otherwise.
+            bool: True if the entire trajectory stays within the track boundaries, False otherwise.
         """
-
         if self.is_error:
             return False
         outer_poly = Polygon(self.outer)
@@ -184,36 +183,31 @@ class TrajectoryGeneration:
     
     def add_visualization_list(self, is_trajectory_on_the_track: bool):
         """
-        Adds a tuple containing visualization data to the visualization list.
+        Adds a tuple containing the trajectory status, simulation time, and simulation results to the visualization list.
+        This function calculates the simulation time based on the length of the simulation results,
+        then appends a tuple with the provided trajectory status, the computed simulation time, 
+        and the simulation results to the visualization list for later visualization or analysis.
         Args:
-            is_trajectory_on_the_track (bool): Indicates whether the trajectory is on the track.
-        The tuple added to the visualization list contains:
-            - is_trajectory_on_the_track (bool): The provided argument indicating if the trajectory is on the track.
-            - simulation_time (float): The simulation time calculated as the length of simulation results divided by 100.0.
-            - simulation_results (list): The current simulation results.
+            is_trajectory_on_the_track (bool): Indicates whether the trajectory remains on the track (True) or not (False).
+        Returns:
+            None: This function does not return a value. It updates the `visualization_list` attribute in place.
         """
-
         simulation_time = float(len(self.simulation_results))/100.0
         self.visualization_list.append((is_trajectory_on_the_track, simulation_time, self.simulation_results))
 
     def learning_visualization(self):
         """
-        Visualizes the learning process by generating a GIF of state paths.
-        This method sorts the visualization list based on specific criteria, 
-        initializes visualization parameters, and creates a graphical 
-        representation of the learning process. It saves the generated 
-        visualization as a GIF in the "img" directory.
-        Steps:
-        1. Sorts the `visualization_list` based on a custom sorting key.
-        2. Initializes visualization parameters such as window size and vehicle dimensions.
-        3. Creates a graphical representation of the landscape and state paths.
-        4. Compresses the visualization and generates a GIF.
-        Parameters:
-            None
+        Visualizes the learning process by generating a GIF of the agent's trajectories.
+        This function sorts the `visualization_list` based on specific criteria, sets up visualization parameters,
+        and uses a graphing utility to plot the outer and inner landscapes of the track. It then iterates through
+        the stored trajectories, assigning each a unique color and label, and adds them to the visualization.
+        Finally, it compresses the visualization and generates an animated GIF representing the learning progress.
+        Args:
+            self: The instance of the class containing attributes such as `visualization_list`, `track_name`,
+                  `outer`, and `inner`.
         Returns:
-            None
+            None. The function saves the generated GIF to the "img" directory with the track name as the filename.
         """
-
         self.visualization_list.sort(
             key=lambda x: (not x[0], x[0] and -x[1] or x[1])
         )
@@ -241,19 +235,18 @@ class TrajectoryGeneration:
 
     def generate_path(self):
         """
-        Generates a smooth path based on the setpoints using spline interpolation.
-        This method uses the setpoints to create a smooth path by interpolating 
-        their positions with a spline. If the setpoints have not been generated 
-        prior to calling this method, an exception is raised. The generated path 
-        is stored as a numpy array in the `self.path` attribute.
+        Generates a smooth path based on previously generated setpoints using spline interpolation.
+        This function constructs a path by extracting the x and y coordinates from each setpoint.
+        For setpoints that are not labeled as "Apex", it also includes additional directional subpoints
+        to refine the path for speed and braking considerations. The path is then interpolated using
+        a B-spline to create a smooth trajectory, which is stored in the `self.path` attribute.
         Raises:
-            Exception: If setpoints have not been generated before calling this method.
-        Attributes:
-            self.path (np.ndarray): A 2D numpy array containing the x and y coordinates 
-                                    of the generated smooth path.
-            self.is_path_generated (bool): Set to True after the path is successfully generated.
+            Exception: If setpoints have not been generated prior to calling this function.
+        Arguments:
+            None
+        Returns:
+            None: The generated path is stored in `self.path` and the flag `self.is_path_generated` is set to True.
         """
-
         spline_setpoint_x = []
         spline_setpoint_y = []
 
@@ -275,22 +268,23 @@ class TrajectoryGeneration:
 
     def plot_path(self):
         """
-        Plots the generated path along with set points, borders, and annotations.
-        This method visualizes the path, set points, and the inner and outer borders
-        of the area. It raises an exception if the path has not been generated prior
-        to calling this method.
+        Plots the generated path, set points, and track borders for visualization.
+        This function visualizes the generated path, set points, and the track's inner and outer borders using matplotlib.
+        It optionally supports plotting simulation results if available. Each set point is annotated with its description.
+        Args:
+            None
+        Returns:
+            None
         Raises:
-            Exception: If the path has not been generated (`self.is_path_generated` is False).
-        The plot includes:
-            - The path, displayed as a blue line.
-            - Set points, displayed as orange star markers, annotated with their descriptions.
-            - Outer and inner borders, displayed as green and red dashed lines, respectively.
-        The plot is labeled with axes titles, a legend, and a grid, and it ensures
-        equal scaling for both axes.
-        Note:
-            This method uses the `matplotlib.pyplot` library for plotting.
+            Exception: If the path has not been generated before plotting.
+        Notes:
+            - The function expects that the path has already been generated (`self.is_path_generated` is True).
+            - The following attributes are used:
+                - self.path: Tuple or array-like of x and y coordinates of the path.
+                - self.simulation_results: (Optional) List of simulation result objects with `x` and `y` attributes.
+                - self.setpoints: List of set point objects with `get_position_x()`, `get_position_y()`, and `description`.
+                - self.outer, self.inner: List or array-like of (x, y) coordinates for the outer and inner borders.
         """
-        
         if self.is_path_generated == False:
             raise Exception("Path must be generated before plotting.")
         
@@ -358,7 +352,6 @@ class TrajectoryGeneration:
             - The `self.frequency` attribute is used to determine the number of samples
               based on the desired duration.
         """
-        
         # Compute cumulative arc length
         deltas = np.diff(segment, axis=0)
         segment_lengths = np.linalg.norm(deltas, axis=1)
@@ -394,18 +387,22 @@ class TrajectoryGeneration:
 
     def generate_trajectory(self):
         """
-        Generate points along a nonlinear path using X-Y setpoints with time delays, sampled at constant velocity.
-        
-        Args:
-            path (np.ndarray): Nx2 or Nx3 array of path points.
-            setpoints_xy (list): List of X-Y (or X-Y-Z) coordinates marking waypoints.
-            delays (list): List of time durations (s) between setpoints.
-            frequency (float): Desired output frequency (Hz), default is 100.
-
+        Generates a trajectory by matching setpoints to the closest points on a pre-generated path,
+        resampling the path segments between setpoints according to their timestamps and initial velocity,
+        and concatenating the resulting segments into a continuous trajectory.
+        Description:
+            This method first checks if the path has been generated. It then matches each setpoint to the
+            closest index on the path. For each consecutive pair of matched setpoints, it extracts the
+            corresponding path segment and resamples it based on the time duration and current velocity.
+            The resampled segments are concatenated to form the final trajectory, which is stored in
+            `self.trajectory`. The method also updates the trajectory generation status flag.
+        Arguments:
+            None
         Returns:
-            np.ndarray: Resampled path at constant velocity between setpoints.
+            None
+        Raises:
+            Exception: If the path has not been generated before calling this method.
         """
-
         if self.is_path_generated == False:
             raise Exception("Path must be generated before generating the trajectory.")
 
@@ -440,17 +437,17 @@ class TrajectoryGeneration:
 
     def trajectory_update(self):
         """
-        Updates the trajectory by generating a new path, creating a trajectory based on the path,
-        saving the trajectory, and returning the trajectory length as a scaled float.
+        Updates the trajectory by generating a new path and trajectory, saving it, and calculating the lap time.
         This method performs the following steps:
-        1. Generates a new path using `generate_path`.
-        2. Creates a trajectory based on the generated path using `generate_trajectory`.
-        3. Saves the generated trajectory using `save_trajectory`.
-        4. Returns the length of the trajectory divided by 100.0 as a float.
+          1. Generates a new path using `generate_path()`.
+          2. Generates a trajectory based on the path using `generate_trajectory()`.
+          3. Saves the generated trajectory using `save_trajectory()`.
+          4. Calculates the lap time as the length of the trajectory divided by the frequency.
+        Args:
+            None
         Returns:
-            float: The length of the trajectory divided by 100.0.
+            float: The calculated lap time based on the generated trajectory and frequency.
         """
-
         self.generate_path()
         self.generate_trajectory()
         self.save_trajectory(self.trajectory)
@@ -459,18 +456,37 @@ class TrajectoryGeneration:
 
     def distance_of_centerline(self, index) -> float:
         """
-        Calculate the distance from the start of the centerline to a given index.
+        Calculates the cumulative distance along the centerline up to a specified index.
+        This function computes the sum of Euclidean distances between consecutive points
+        on the centerline from the start up to the given index.
         Args:
-            index (int): The index of the point in the centerline.
+            index (int): The index up to which the distance along the centerline is calculated.
+                Must be greater than or equal to 1 and less than the length of self.centerline.
         Returns:
-            float: The distance from the start of the centerline to the given index.
+            float: The total distance along the centerline from the start to the specified index.
         """
+        
         distance = 0.0
         for i in range(1, index + 1):
             distance += np.linalg.norm(np.array(self.centerline[i]) - np.array(self.centerline[i - 1]))
         return distance
 
     def compute_constant_timestamp(self):
+        """
+        Computes and assigns constant timestamps to each 
+        setpoint in the trajectory based on a minimal velocity.
+        This method iterates through the generated setpoints and 
+        calculates the time required to travel between consecutive setpoints,
+        assuming a constant minimal velocity. It updates each setpoint 
+        with a safe timestamp and assigns a unique identifier.
+        Raises:
+            ValueError: If setpoints have not been generated prior to calling this method.
+        Arguments:
+            None
+        Returns:
+            None
+        """
+
         if self.is_setpoints_generated == False:
             raise ValueError("Setpoints have not been generated yet. Call generate_setpoints() first.")
         
@@ -555,7 +571,16 @@ class TrajectoryGeneration:
         self.compute_constant_timestamp()
 
     def save_trajectory(self, trajectory):
-
+        """
+        Saves the given trajectory to a CSV file with a unique filename based on its hash.
+        The function computes a hash of the trajectory, encodes it, and uses it to generate a unique filename.
+        The trajectory is then saved as a tab-delimited CSV file in the specified output folder.
+        If the output folder does not exist, it is created.
+        Args:
+            trajectory (list): A list of trajectory data, where each element represents a row to be written to the CSV file.
+        Returns:
+            None
+        """
         self.hash = base64.b64encode(hashlib.md5(
             str(trajectory).encode()).digest()).replace(b'=', b'a').replace(b'/', b'a').decode()
         
@@ -570,19 +595,32 @@ class TrajectoryGeneration:
 
     def run_simulation(self, parameters_in: dict = {}):
         """
-        Runs a simulation for trajectory tracking using the DEEPC algorithm.
-        Parameters:
-            track_upper_bound (float, optional): The upper bound for the track. Defaults to 100.0.
-            max_tracking_error (float, optional): The maximum allowable tracking error. Defaults to 10.0.
-        Attributes:
-            self.is_error (bool): Indicates whether an error occurred during the simulation.
-            self.simulation_results (object): The results of the trajectory tracking simulation.
-        Notes:
-            - The simulation uses the DEEPC (Data-Enabled Predictive Control) algorithm.
-            - Parameters such as prediction horizon, weighting matrices (Q, R), and regularization terms
-                (lambda_g, lambda_y) are predefined within the method.
-            - The track file is dynamically generated using the track name and a hash value.
-        """                
+        Runs a trajectory tracking simulation using the DeePC (Data-enabled Predictive Control) algorithm.
+        This function initializes simulation parameters, updates them with any user-provided values,
+        and executes the DeePC-based trajectory tracking. The results, including simulation outputs,
+        actions, and status flags, are stored as attributes of the class instance.
+        Args:
+            parameters_in (dict, optional): Dictionary of parameters to override the default simulation settings.
+                Supported keys include:
+                    - "Q": List of state weighting factors for the cost function.
+                    - "R": List of control weighting factors for the cost function.
+                    - "prediction_horizon": Integer specifying the prediction horizon.
+                    - "algorithm": String specifying the algorithm to use (default: "deepc").
+                    - "save_folder": Path to the folder where results will be saved.
+                    - "lambda_g": Regularization parameter for DeePC.
+                    - "lambda_y": List of regularization parameters for output.
+                    - "N": Integer specifying the number of simulation steps.
+                    - "max_tracking_error": Maximum allowed tracking error.
+                    - "pacejka_D": Pacejka tire model parameter.
+                    - "track": Path to the track file.
+                    - "track_upper_bound": Upper bound for the track.
+        Returns:
+            None. The results of the simulation are stored in the following instance attributes:
+                - self.simulation_results: The output of the trajectory tracking simulation.
+                - self.simulation_actions: The actions taken during the simulation (if available).
+                - self.rss: The RSS (Residual Sum of Squares) or related metric from the simulation.
+                - self.is_error: Boolean flag indicating if an error occurred during the simulation.
+        """
         N = 100
         parameters = {
             "Q": [1, 1, 1, 100],
@@ -607,6 +645,18 @@ class TrajectoryGeneration:
         self.is_error = obj.state.is_error()
    
     def mutation_shift_fixed(self, number, random_number: float, perpendicular=True):
+        """
+        Applies a fixed mutation shift to a setpoint in either the perpendicular or directional direction.
+        This function mutates the position of a setpoint in the trajectory by either shifting it orthogonally (perpendicular to the path)
+        or along the direction of the path, based on the provided parameters. The amount of shift is determined by a random number and
+        mutation step size. After applying the shift, the setpoint's shifted position is updated.
+        Args:
+            number (int): Index of the setpoint to mutate in the setpoints list.
+            random_number (float): A random value in the range [0, 1] used to determine the magnitude and direction of the shift.
+            perpendicular (bool, optional): If True, applies a perpendicular (orthogonal) shift; if False, applies a directional shift. Defaults to True.
+        Returns:
+            None
+        """
         if perpendicular:
             self.setpoints[number].orthogonalshift = (random_number * self.orthogonalshift_max * 2 - self.orthogonalshift_max) * self.position_mutation_step
         else:
@@ -624,6 +674,16 @@ class TrajectoryGeneration:
         self.setpoints[number].update_shifted_position()
 
     def mutation_shift_random_walk(self, number, random_number: float, perpendicular=True):
+        """
+        Applies a random walk mutation to the shift of a setpoint, modifying its orthogonal shift.
+        This function perturbs the orthogonal shift of a specified setpoint by a random amount, simulating a mutation step in trajectory generation. The shift is calculated based on a random number and the maximum allowed orthogonal shift. Only perpendicular (orthogonal) mutations are currently supported.
+        Args:
+            number (int): Index of the setpoint in the setpoints list to mutate.
+            random_number (float): A random float in [0, 1) used to determine the magnitude and direction of the shift.
+            perpendicular (bool, optional): If True, applies a perpendicular (orthogonal) shift. If False, raises NotImplementedError. Default is True.
+        Returns:
+            None
+        """
         if perpendicular:
             shift = random_number * self.orthogonalshift_max * 2 - self.orthogonalshift_max
             self.setpoints[number].orthogonalshift += shift * self.position_mutation_step
@@ -632,6 +692,20 @@ class TrajectoryGeneration:
         self.setpoints[number].update_shifted_position()
 
     def mutation_timestamp_random_walk(self, number, random_number: float):
+        """
+        Mutates the timestamp of a setpoint using a random walk approach.
+        This function adjusts the timestamp of a specified setpoint (except the first one)
+        by adding a step determined by a random number, the setpoint's maximum timestamp,
+        and a predefined mutation step size. This is typically used in trajectory generation
+        algorithms to introduce variability or noise into the timing of setpoints.
+        Args:
+            number (int): The index of the setpoint to mutate. Must not be 0, as the first setpoint's timestamp cannot be mutated.
+            random_number (float): A random float value (typically in the range [0, 1]) used to scale the mutation step.
+        Raises:
+            ValueError: If attempting to mutate the timestamp of the first setpoint (number == 0).
+        Returns:
+            None
+        """
         if number == 0:
             raise ValueError("Cannot mutate the timestamp of the first setpoint (initial velocity).")
         else:
@@ -639,6 +713,20 @@ class TrajectoryGeneration:
             self.setpoints[number].timestamp += step*self.time_mutation_step
 
     def mutation_timestamp_fixed(self, number, random_number: float):
+        """
+        Mutates the timestamp of a setpoint at the specified index, except for the first setpoint.
+        This function updates the `timestamp` attribute of the setpoint at the given `number` index
+        by applying a mutation based on a random factor and a predefined mutation step. The mutation
+        is constrained by the setpoint's `max_timestamp`. The first setpoint (index 0) cannot be mutated,
+        and attempting to do so will raise a ValueError.
+        Args:
+            number (int): The index of the setpoint whose timestamp is to be mutated. Must not be 0.
+            random_number (float): A random float value (typically in [0, 1]) used to scale the mutation.
+        Returns:
+            None
+        Raises:
+            ValueError: If attempting to mutate the timestamp of the first setpoint (index 0).
+        """
         if number == 0:
             raise ValueError("Cannot mutate the timestamp of the first setpoint (initial velocity).")
         else:

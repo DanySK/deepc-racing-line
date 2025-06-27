@@ -3,13 +3,23 @@ from scipy.interpolate import interp1d
 from scipy.interpolate import splprep, splev
 
 class Universal_SetPoint:
-    """
-    Universal class for handling all kind of set points.
-    """
-
     def __init__(self, centerline: list, disntance_from_start: float, description='None'):
         """
-        Initialize the Abstract_SetPoint object with a track name.
+        Initializes a new instance of the class with the provided centerline, distance from start, and an optional description.
+        Args:
+            centerline (list): The centerline coordinates or points.
+            disntance_from_start (float): The distance from the start point along the centerline.
+            description (str, optional): A textual description for the instance. Defaults to 'None'.
+        Attributes:
+            centerline (list): A copy of the provided centerline.
+            disntance_from_start (float): The distance from the start point.
+            timestamp (float): The current timestamp, initialized to 0.0.
+            max_timestamp (float): The maximum timestamp, initialized to 0.0.
+            directionalshift (float): The directional shift value, initialized to 0.0.
+            orthogonalshift (float): The orthogonal shift value, initialized to 0.0.
+            description (str): The description of the instance.
+            minimal_shift (float): The minimal shift value, initialized to 0.1.
+            id (int): The identifier for the instance, initialized to 0.
         """
         self.centerline = centerline.copy()
         self.disntance_from_start = disntance_from_start
@@ -25,42 +35,28 @@ class Universal_SetPoint:
         self.minimal_shift = 0.1
         self.id = 0
 
-    def recombination(self, other):
-        """
-        Recombination of two set points.
-        """
-        
-        # Check if id and distance_from_start are the same
-        if self.id != other.id:
-            raise ValueError("Set points must have the same id for recombination.")
-        
-        # Check timestamp
-        common_timestamp = (self.timestamp + other.timestamp) / 2.0
-        self.timestamp = common_timestamp
-
-        # Check directionalshift
-        if self.directionalshift == 0.0:
-            self.directionalshift = other.directionalshift
-        elif other.directionalshift != 0.0:
-            self.directionalshift = (self.directionalshift + other.directionalshift) / 2.0
-
-        # Check orthogonalshift
-        if self.orthogonalshift == 0.0:
-            self.orthogonalshift = other.orthogonalshift
-        elif other.orthogonalshift != 0.0:
-            self.orthogonalshift = (self.orthogonalshift + other.orthogonalshift) / 2.0
-
-    def get_parameters(self):
-        param_list = []
-        param_list.append(self.disntance_from_start)
-        param_list.append(self.directionalshift)
-        param_list.append(self.orthogonalshift)
-        param_list.append(self.timestamp)
-        return param_list
-
     def update_shifted_position(self):
-
-        # Find the cumulative distances along the centerline
+        """
+        Updates the shifted position and directional subpoint along a centerline with applied orthogonal and directional shifts.
+        This method performs the following steps:
+        1. Computes cumulative distances along the centerline.
+        2. Interpolates the x and y coordinates along the centerline based on the current distance from the start plus a directional shift.
+        3. Calculates a subpoint further along the centerline by a minimal shift.
+        4. Determines the direction and perpendicular vectors at the current position.
+        5. Updates `self.shifted_position` by applying an orthogonal shift to the interpolated point.
+        6. Updates `self.directional_subpoint` by applying a minimal shift in the direction of the centerline from the shifted position.
+        Attributes used:
+            self.centerline (list of tuple): List of (x, y) coordinates representing the centerline.
+            self.disntance_from_start (float): Current distance from the start of the centerline.
+            self.directionalshift (float): Additional shift along the centerline direction.
+            self.minimal_shift (float): Small shift used to compute the direction vector.
+            self.orthogonalshift (float): Shift applied perpendicular to the centerline.
+            self.shifted_position (np.ndarray): Updated position after applying the orthogonal shift.
+            self.directional_subpoint (np.ndarray): Updated position after applying the minimal shift in the direction of the centerline.
+        Requires:
+            numpy as np
+            scipy.interpolate.interp1d
+        """
         distances = [0]
         for i in range(1, len(self.centerline)):
             dx = self.centerline[i][0] - self.centerline[i - 1][0]
@@ -113,8 +109,13 @@ class Universal_SetPoint:
         return self.disntance_from_start + self.directionalshift
     
     def set_safe_timestamp(self, timestamp: float):
-        """
-        Set the timestamp to a safe value.
-        """
         self.timestamp = timestamp
         self.max_timestamp = timestamp
+
+    def get_parameters(self):
+        param_list = []
+        param_list.append(self.disntance_from_start)
+        param_list.append(self.directionalshift)
+        param_list.append(self.orthogonalshift)
+        param_list.append(self.timestamp)
+        return param_list
