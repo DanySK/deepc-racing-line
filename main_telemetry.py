@@ -3,63 +3,9 @@
 import sys
 sys.path.append("DeePC/source")
 sys.path.append("source")
-from source.learning_engine import Abstract_Learning
-from source.learning_velocity import LearningVelocity
-from source.learning_setpoint import LearningSetPoint
-from source.universal_setpoint import Universal_SetPoint
-from source.learning_universal_setpoint import LearningUniversalSetPoint
-from source.learning_metagenetic import LearningMetaGenetic
-from source.pygens_facade import PyGensFacade
+from source.trajectory_generation import TrajectoryGeneration
 import numpy as np
 import matplotlib.pyplot as plt
-import copy
-import pygad
-
-sys.path.append("DeePC/source")
-sys.path.append("source")
-import DeePC.source.deepc_tracking as deepc_tracking
-import DeePC.source.graph as graph
-import DeePC.source.model as model
-
-class Valter_Telemetry(PyGensFacade):
-
-    def run_simulation(self, track_upper_bound=100.0, max_tracking_error=10.0, force_simulation=False):
-        """
-        Runs a simulation for trajectory tracking using the DEEPC algorithm.
-        Parameters:
-            track_upper_bound (float, optional): The upper bound for the track. Defaults to 100.0.
-            max_tracking_error (float, optional): The maximum allowable tracking error. Defaults to 10.0.
-        Attributes:
-            self.is_error (bool): Indicates whether an error occurred during the simulation.
-            self.simulation_results (object): The results of the trajectory tracking simulation.
-        Notes:
-            - The simulation uses the DEEPC (Data-Enabled Predictive Control) algorithm.
-            - Parameters such as prediction horizon, weighting matrices (Q, R), and regularization terms
-                (lambda_g, lambda_y) are predefined within the method.
-            - The track file is dynamically generated using the track name and a hash value.
-        """                
-        N = 100
-        parameters = {
-            "Q": [1, 1, 1, 100],
-            "R": [0.0, 0.0],
-            "prediction_horizon": 8,
-            "algorithm": "deepc",
-            "save_folder": self.output_folder,
-            "lambda_g": 10.0 * float(N) / 100.0,
-            "lambda_y": [2e2] * 4,
-            "N": N,
-            "max_tracking_error": max_tracking_error,
-            "pacejka_D": 1.6,
-            "track": self.track_name+self.hash+".csv",
-            "track_upper_bound": track_upper_bound,
-        }
-        obj = deepc_tracking.DEEPC_Tracking(parameters)
-        obj.force_simulation = force_simulation
-        self.simulation_results = obj.trajectory_tracking()
-        if hasattr(obj, 'result_action'):
-            self.simulation_actions = obj.result_action.copy()
-        self.rss = obj.rss
-        self.is_error = obj.state.is_error()
 
 def fitness_func(ga_instance, solution, solution_idx):
         
@@ -117,7 +63,15 @@ if __name__ == "__main__":
     # Set numpy random seed for reproducibility
     rng_ga = np.random.default_rng(0)
     
-    obj = Valter_Telemetry("Silverstone")
+    obj = TrajectoryGeneration(
+        racetrack="Silverstone",
+        curvature_threshold_in=0.005,
+        minimal_straight_length_in=50,
+        minimal_velocity_in=30.0,
+        initial_velocity_in=40.0,
+        time_mutation_step_in=0.5,
+        position_mutation_step_in=0.5,
+        )
     ##################
     ### CONSTANTS ####
     obj.curvature_threshold = 0.005
@@ -131,59 +85,33 @@ if __name__ == "__main__":
 
     obj.generate_setpoints()
     obj.setpoints.pop(1)
-    obj.mutation_shift(2, 0.95, False)
+    obj.setpoints[2].disntance_from_start = 380.0
     obj.setpoints.pop(4)
     obj.setpoints.pop(4)
     obj.setpoints.pop(4)
-    obj.mutation_shift(3, 0.5, False)
+    obj.setpoints[3].disntance_from_start = 415.0
     obj.setpoints.pop(7)
     obj.setpoints.pop(7)
     obj.setpoints.pop(7)
-    obj.mutation_shift(6, 0.5, False)
+    obj.setpoints[6].disntance_from_start = 625.0
     obj.compute_constant_timestamp()
 
-    #solution = [
-    #    0.79, 0.5,  # Setpoint 1
-    #    0.8, 0.5,   # Setpoint 2
-    #    0.5, 0.5,   # Setpoint 3
-    #    0.65, 0.5,  # Setpoint 4
-    #    1.0, 0.5,   # Setpoint 5
-    #    1.05, 0.5,  # Setpoint 6
-    #    0.9, 0.6,   # Setpoint 7
-    #    1.0, 0.5    # Setpoint 8
-    #]
-
-    #solution = [
-    #    0.91077726, 0.23463063, 
-    #    0.88604491, 0.4677395, 
-    #    0.55507295, 0.62265081,
-    #    0.75720425, 0.97768084, 
-    #    1.08292983, 0.6758445, 
-    #    1.14553078, 0.0,
-    #    0.95818175, 0.70042325, 
-    #    1.01601571, 1.16972991
-    #]
-
-    solution = [0.79, 0.5, 
-                0.87253639, 0.5, 
-                0.5, 0.6342392,
-                0.6938305, 0.5, 
-                1.2, 0.5, 
-                1.05, 0.5733064,
-                0.93999759, 0.6974363, 
-                1.17755169, 0.67114257]
-
+    solution = [0.0, 0.5, 
+                0.0, 0.5, 
+                0.0, 0.5,
+                0.0, 0.5, 
+                0.0, 0.5, 
+                0.0, 0.5,
+                0.0, 0.5, 
+                0.0, 0.5]
 
     for i in range(int(len(solution)//2)):
         obj.mutation_timestamp_fixed(i+1, solution[i*2])
-        obj.mutation_shift(i+1, solution[i*2 + 1])
+        obj.mutation_shift_fixed(i+1, solution[i*2+1])
 
     obj.trajectory_update()
-    if False:
-        obj.plot_path()
-        exit()
 
-    obj.run_simulation(track_upper_bound = 8.5, max_tracking_error=50.0, force_simulation=True)
+    obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 50.0, "force_simulation": True})
     car_is_on_track = obj.is_trajectory_on_the_track()
     if not car_is_on_track:
         print("Out of the track.")

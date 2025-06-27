@@ -48,7 +48,7 @@ class TrajectoryGeneration:
         """
         self.visualization_list = []
         self.track_name = racetrack
-        self.output_folder = "results_" + self.track_name + "Gens" + "_PYGAD"
+        self.output_folder = "results_" + self.track_name + "Gens"
         file = f'racetrack-database/tracks/{self.track_name}.csv'
         if not os.path.isfile(file):
             raise FileNotFoundError(f"File {file} not found.")

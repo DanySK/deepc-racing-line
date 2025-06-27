@@ -1,9 +1,6 @@
-import learning_engine
-import learning_velocity
 import numpy as np
 from scipy.interpolate import interp1d
 from scipy.interpolate import splprep, splev
-import matplotlib.pyplot as plt
 
 class Universal_SetPoint:
     """
