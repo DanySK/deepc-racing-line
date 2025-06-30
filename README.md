@@ -1,4 +1,4 @@
-![Tests](https://github.com/Crylab/RL-DeePC/actions/workflows/test.yml/badge.svg)
+![Tests](https://github.com/Crylab/RL-DeePC/actions/workflows/python-tests.yml/badge.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python Version](https://img.shields.io/badge/python-3.13%2B-blue.svg)](https://www.python.org/)
 # Reinforcement Learning with DeePC
