@@ -327,7 +327,7 @@ class TrajectoryGeneration:
         # Show the plot
         plt.show()  
 
-    def resample_path_segment(self, segment: np.ndarray, duration: float, initial_velocity: float) -> np.ndarray:
+    def resample_path_segment(self, segment: np.ndarray, duration: float, initial_velocity: float, last_point: np.ndarray) -> np.ndarray:
         """
         Resample a given path segment to match a specified duration and initial velocity.
         This function adjusts the sampling of a path segment such that the resulting
@@ -356,6 +356,8 @@ class TrajectoryGeneration:
         deltas = np.diff(segment, axis=0)
         segment_lengths = np.linalg.norm(deltas, axis=1)
         arc_lengths = np.insert(np.cumsum(segment_lengths), 0, 0)
+        last_point_correction = np.linalg.norm(segment[0] - last_point)
+        arc_lengths += last_point_correction  # Adjust arc lengths to account for the last point correction
 
         total_length = arc_lengths[-1]
 
@@ -368,15 +370,14 @@ class TrajectoryGeneration:
             instant_length = initial_velocity * i / self.frequency + 0.5 * acceleration * (i / self.frequency) ** 2
             desired_lengths.append(instant_length)
 
-        resampled = [segment[0]]
+        resampled = []  # Start with the last point of the segment
         j = 1
         for dl in desired_lengths[1:]:
             # Advance until arc_lengths[j] > dl
             while j < len(arc_lengths) and arc_lengths[j] < dl:
                 j += 1
             if j >= len(segment):
-                resampled.append(segment[-1])
-                continue
+                break  # No more points to sample, exit the loop
 
             # Interpolate between segment[j-1] and segment[j]
             t = (dl - arc_lengths[j-1]) / (arc_lengths[j] - arc_lengths[j-1] + 1e-8)
@@ -414,8 +415,8 @@ class TrajectoryGeneration:
             matched_index = np.argmin(distances)
             matched_indices.append(matched_index)
 
-        result = []
-
+        result = []  # Start with the first setpoint position
+        last_point = self.setpoints[0].get_nd_position()
         instant_velocity = self.initial_velocity
 
         for i in range(len(matched_indices) - 1):
@@ -426,7 +427,8 @@ class TrajectoryGeneration:
 
             duration = self.setpoints[i+1].timestamp
             
-            resampled_segment, instant_velocity = self.resample_path_segment(segment, duration, instant_velocity)
+            resampled_segment, instant_velocity = self.resample_path_segment(segment, duration, instant_velocity, last_point)
+            last_point = resampled_segment[-1]  # Update last point for the next segment
             result.append(resampled_segment)
 
         # Add final setpoint to close path
@@ -621,7 +623,7 @@ class TrajectoryGeneration:
                 - self.rss: The RSS (Residual Sum of Squares) or related metric from the simulation.
                 - self.is_error: Boolean flag indicating if an error occurred during the simulation.
         """
-        N = 100
+        N = 500
         parameters = {
             "Q": [1, 1, 1, 100],
             "R": [0.0, 0.0],
