@@ -1,12 +1,15 @@
+#!/usr/bin/env python
+
 import pytest
 import sys
 import os
-sys.path.append("DeePC/source")
-sys.path.append("source")
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
-from trajectory_generation import TrajectoryGeneration
+sys.path.append("DeePC/source")
+sys.path.append("source")
+
+from source.trajectory_generation import TrajectoryGeneration
 import numpy as np
 import os
 
