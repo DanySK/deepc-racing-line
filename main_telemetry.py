@@ -41,9 +41,9 @@ if __name__ == "__main__":
                 0.0, 0.5, 
                 0.0, 0.5]
 
-    #for i in range(int(len(solution)//2)):
-    #    obj.mutation_timestamp_fixed(i+1, solution[i*2])
-    #    obj.mutation_shift_fixed(i+1, solution[i*2+1])
+    for i in range(int(len(solution)//2)):
+        obj.mutation_timestamp_fixed(i+1, solution[i*2])
+        obj.mutation_shift_fixed(i+1, solution[i*2+1])
 
     obj.trajectory_update()
 
