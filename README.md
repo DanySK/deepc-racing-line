@@ -1,3 +1,6 @@
+![Tests](https://github.com/Crylab/RL-DeePC/actions/workflows/test.yml/badge.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python Version](https://img.shields.io/badge/python-3.13%2B-blue.svg)](https://www.python.org/)
 # Reinforcement Learning with DeePC
 
 This repository explores the integration of Reinforcement Learning (RL) with DeePC (Data-Enabled Predictive Control). The project demonstrates how RL techniques can be applied to optimize control strategies using DeePC.
