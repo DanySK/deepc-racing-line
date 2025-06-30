@@ -1,6 +1,58 @@
 import pytest
 import sys
-sys.path.insert(1, 'source/')
+import os
+sys.path.append("DeePC/source")
+sys.path.append("source")
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+from trajectory_generation import TrajectoryGeneration
+import numpy as np
+import os
 
 def test_always_passes():
     assert True
+
+def test_silverstore_9_percent():
+    obj = TrajectoryGeneration(
+        racetrack="Silverstone",
+        curvature_threshold_in=0.005,
+        minimal_straight_length_in=50,
+        minimal_velocity_in=30.0,
+        initial_velocity_in=30.0,
+        time_mutation_step_in=0.5,
+        position_mutation_step_in=0.5,
+        )
+
+    obj.generate_setpoints()
+    obj.setpoints.pop(1)
+    obj.setpoints[2].disntance_from_start = 380.0
+    obj.setpoints.pop(4)
+    obj.setpoints.pop(4)
+    obj.setpoints.pop(4)
+    obj.setpoints[3].disntance_from_start = 415.0
+    obj.setpoints.pop(7)
+    obj.setpoints.pop(7)
+    obj.setpoints.pop(7)
+    obj.setpoints[6].disntance_from_start = 625.0
+    obj.compute_constant_timestamp()
+
+    solution = [0.0, 0.5, 
+                0.0, 0.5, 
+                0.0, 0.5,
+                0.0, 0.5, 
+                0.0, 0.5, 
+                0.0, 0.5,
+                0.0, 0.5, 
+                0.0, 0.5]
+
+    for i in range(int(len(solution)//2)):
+        obj.mutation_timestamp_fixed(i+1, solution[i*2])
+        obj.mutation_shift_fixed(i+1, solution[i*2+1])
+
+    obj.trajectory_update()
+
+    obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 10.0, "force_simulation": True})
+    car_is_on_track = obj.is_trajectory_on_the_track()
+    if not car_is_on_track:
+        print("Out of the track.")
