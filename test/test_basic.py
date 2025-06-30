@@ -3,12 +3,11 @@
 import pytest
 import sys
 import os
+
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
-deepc_root = os.path.join(project_root, "DeePC")
-if deepc_root not in sys.path:
-    sys.path.insert(0, deepc_root)
+
 source_root = os.path.join(project_root, "source")
 if source_root not in sys.path:
     sys.path.insert(0, source_root)
