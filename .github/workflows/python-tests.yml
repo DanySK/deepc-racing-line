@@ -30,4 +30,5 @@ jobs:
 
     - name: Run tests with pytest
       run: |
+        cd $GITHUB_WORKSPACE
         poetry run pytest -v
