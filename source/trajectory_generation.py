@@ -225,6 +225,9 @@ class TrajectoryGeneration:
         visual.add_landscape(self.outer, "--")
         visual.add_landscape(self.inner, "--")
 
+        if len(self.visualization_list) == 1:
+            visual.add_landscape(self.trajectory, "--")
+
         for idx, each in enumerate(self.visualization_list):
             color = plt.cm.viridis(idx / len(self.visualization_list))
             color = matplotlib.colors.to_hex(color)
