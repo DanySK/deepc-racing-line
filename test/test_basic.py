@@ -115,9 +115,10 @@ def test_advance_timestamp():
         curvature_threshold_in=0.005,
         minimal_straight_length_in=50,
         minimal_velocity_in=30.0,
-        initial_velocity_in=30.0,
+        initial_velocity_in=40.0,
         time_mutation_step_in=0.5,
         position_mutation_step_in=0.5,
+        memory_efficient_in=True,  # Enable memory-efficient mode
         )
 
     obj.generate_setpoints()
@@ -132,31 +133,31 @@ def test_advance_timestamp():
     obj.setpoints.pop(7)
     obj.setpoints[6].disntance_from_start = 625.0
     obj.compute_constant_timestamp()
+    parameters_in = {
+        "track_upper_bound": 8.5, 
+        "max_tracking_error": 50.0, 
+        "N": 100,
+        "lambda_g": 10.0 * float(100) / 100.0,
+        "prediction_horizon": 8,
+    }
 
-    solution = [0.7, 0.5, 
-                0.5, 0.5, 
-                0.5, 0.5,
-                0.5, 0.5, 
-                0.0, 0.5, 
-                0.0, 0.5,
-                0.0, 0.5, 
-                0.0, 0.5]
-
-    for i in range(int(len(solution)//2)):
-        obj.mutation_timestamp_fixed(i+1, solution[i*2])
-        obj.mutation_shift_fixed(i+1, solution[i*2+1])
-
+    # Run the simulation before computing advance timestamp
     obj.trajectory_update()
-
-    result_before = obj.run_simulation({"track_upper_bound": 4.0, "max_tracking_error": 50.0, "force_simulation": True})
+    result_before = obj.run_simulation(parameters_in)
     if result_before < 0.0:
         assert False, "Out of the track."
 
-    obj.compute_advance_timestamp()
+    # Compute advance timestamp for one setpoints
+    obj.compute_advance_timestamp(parameters_in, up_to_setpoint=2)
 
-    result_after = obj.run_simulation({"track_upper_bound": 4.0, "max_tracking_error": 50.0, "force_simulation": True})
+    # Run the simulation after computing advance timestamp
+    obj.trajectory_update()
+    result_after = obj.run_simulation(parameters_in)
+
+    # Check if the result after computing advance timestamp is valid
     if result_after < 0.0:
         assert False, "Out of the track."
     
+    # Ensure that the result after is better than before
     if result_after >= result_before:
         assert False, "Advance timestamp did not improve the result."

@@ -108,7 +108,15 @@ if __name__ == "__main__":
     obj.setpoints.pop(7)
     obj.setpoints[6].disntance_from_start = 625.0
     obj.compute_constant_timestamp()
-
+    parameters_in = {
+        "track_upper_bound": 8.5, 
+        "max_tracking_error": 50.0, 
+        "N": 100,
+        "lambda_g": 10.0 * float(100) / 100.0,
+        "prediction_horizon": 8,
+    }
+    obj.compute_advance_timestamp(parameters_in, up_to_setpoint=2)  # Compute advance timestamp for all setpoints
+    exit()
 
     # Creating an instance of the GA class inside the ga module. Some parameters are initialized within the constructor.
     gene_space = {'low': 0.0, 'high': 1.2}  # Range for each gene

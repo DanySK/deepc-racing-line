@@ -770,7 +770,7 @@ class TrajectoryGeneration:
         else:
             self.setpoints[number].timestamp = (1.0 - (random_number * self.time_mutation_step)) * self.setpoints[number].max_timestamp
 
-    def compute_advance_timestamp(self):
+    def compute_advance_timestamp(self, parameters_in: dict = {}, up_to_setpoint: int = -1):
         """
         Computes and updates the timestamps of all setpoints based on their distances from the start.
         This method iterates through the setpoints and calculates the timestamp for each setpoint
@@ -782,6 +782,22 @@ class TrajectoryGeneration:
         Returns:
             None
         """
-        pass
-        return
+        self.trajectory_update()
+        previous_result = self.run_simulation(parameters_in)
+        if previous_result < 0.0:
+            raise ValueError("Simulation failed, cannot compute advance timestamp.")
+        
+        for i in range(1, len(self.setpoints[:up_to_setpoint])):
+            print(f"Computing advance timestamp for setpoint {i}...")
+            new_result = previous_result
+            while new_result <= previous_result and new_result > 0.0:
+                previous_result = new_result
+                self.setpoints[i].timestamp -= 0.1
+                self.trajectory_update()
+                new_result = self.run_simulation(parameters_in)
+            self.setpoints[i].timestamp += 0.1  # Rollback to the last successful timestamp
+        print("Advance timestamp computed successfully.")
+        for i in range(1, len(self.setpoints[:up_to_setpoint])):
+            print(f"Setpoint {i} timestamp: {self.setpoints[i].timestamp}")
+
 

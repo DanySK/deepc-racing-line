@@ -57,6 +57,10 @@ class Universal_SetPoint:
             numpy as np
             scipy.interpolate.interp1d
         """
+
+        if self.timestamp < 0.0:
+            raise ValueError("Timestamp cannot be negative.")
+
         distances = [0]
         for i in range(1, len(self.centerline)):
             dx = self.centerline[i][0] - self.centerline[i - 1][0]
