@@ -627,7 +627,7 @@ class TrajectoryGeneration:
         parameters = {
             "Q": [1, 1, 1, 100],
             "R": [0.0, 0.0],
-            "prediction_horizon": 8,
+            "prediction_horizon": 16,
             "algorithm": "deepc",
             "save_folder": self.output_folder,
             "lambda_g": 10.0 * float(N) / 100.0,
