@@ -50,8 +50,7 @@ if __name__ == "__main__":
     result = obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 50.0, "force_simulation": True})
     if result < 0.0:
         print("Out of the track.")
-    obj.add_visualization_list(True)
-    obj.learning_visualization()
+    obj.visualization()
 
     velocity_list = [res.speed for res in obj.simulation_results]
     steering_list = [res.steering for res in obj.simulation_actions]

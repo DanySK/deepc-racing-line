@@ -50,7 +50,6 @@ class TrajectoryGeneration:
         Returns:
             None
         """
-        self.visualization_list = []
         self.track_name = racetrack
         self.output_folder = "results_" + self.track_name + "Gens"
         file = f'racetrack-database/tracks/{self.track_name}.csv'
@@ -183,21 +182,7 @@ class TrajectoryGeneration:
                 return False
         return True
     
-    def add_visualization_list(self, is_trajectory_on_the_track: bool):
-        """
-        Adds a tuple containing the trajectory status, simulation time, and simulation results to the visualization list.
-        This function calculates the simulation time based on the length of the simulation results,
-        then appends a tuple with the provided trajectory status, the computed simulation time, 
-        and the simulation results to the visualization list for later visualization or analysis.
-        Args:
-            is_trajectory_on_the_track (bool): Indicates whether the trajectory remains on the track (True) or not (False).
-        Returns:
-            None: This function does not return a value. It updates the `visualization_list` attribute in place.
-        """
-        simulation_time = float(len(self.simulation_results))/100.0
-        self.visualization_list.append((is_trajectory_on_the_track, simulation_time, self.simulation_results))
-
-    def learning_visualization(self):
+    def visualization(self):
         """
         Visualizes the learning process by generating a GIF of the agent's trajectories.
         This function sorts the `visualization_list` based on specific criteria, sets up visualization parameters,
@@ -210,9 +195,6 @@ class TrajectoryGeneration:
         Returns:
             None. The function saves the generated GIF to the "img" directory with the track name as the filename.
         """
-        self.visualization_list.sort(
-            key=lambda x: (not x[0], x[0] and -x[1] or x[1])
-        )
 
         visual_params = {
             "name": self.track_name,
@@ -226,14 +208,11 @@ class TrajectoryGeneration:
         visual = graph.graph_swarm(visual_params)
         visual.add_landscape(self.outer, "--")
         visual.add_landscape(self.inner, "--")
+        visual.add_landscape(self.trajectory, "--")
 
-        if len(self.visualization_list) == 1:
-            visual.add_landscape(self.trajectory, "--")
-
-        for idx, each in enumerate(self.visualization_list):
-            color = plt.cm.viridis(idx / len(self.visualization_list))
-            color = matplotlib.colors.to_hex(color)
-            visual.add_state_path(each[2], color, 5*idx, f"Try {idx}")
+        color = plt.cm.viridis(0.0)
+        color = matplotlib.colors.to_hex(color)
+        visual.add_state_path(self.simulation_results, color, 0)
 
         visual.compression(10)
         visual.generate_gif(name="img/"+self.track_name+".gif")
