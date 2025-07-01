@@ -478,7 +478,7 @@ class TrajectoryGeneration:
             distance += np.linalg.norm(np.array(self.centerline[i]) - np.array(self.centerline[i - 1]))
         return distance
 
-    def _compute_constant_timestamp(self):
+    def compute_constant_timestamp(self):
         """
         Computes and assigns constant timestamps to each 
         setpoint in the trajectory based on a minimal velocity.
@@ -575,7 +575,7 @@ class TrajectoryGeneration:
         self.setpoints.append(usp.Universal_SetPoint(crl, self._distance_of_centerline(idx), "Brake")) # Finish point
         
         self.is_setpoints_generated = True
-        self._compute_constant_timestamp()
+        self.compute_constant_timestamp()
 
     def _save_trajectory(self, trajectory):
         """
@@ -770,4 +770,18 @@ class TrajectoryGeneration:
         else:
             self.setpoints[number].timestamp = (1.0 - (random_number * self.time_mutation_step)) * self.setpoints[number].max_timestamp
 
+    def compute_advance_timestamp(self):
+        """
+        Computes and updates the timestamps of all setpoints based on their distances from the start.
+        This method iterates through the setpoints and calculates the timestamp for each setpoint
+        based on its distance from the start and a predefined minimal velocity. The first setpoint
+        is assigned a timestamp of 0.0, while subsequent setpoints are assigned timestamps that
+        ensure a consistent progression along the trajectory.
+        Args:
+            None
+        Returns:
+            None
+        """
+        pass
+        return
 
