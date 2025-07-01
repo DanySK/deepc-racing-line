@@ -32,10 +32,10 @@ if __name__ == "__main__":
     obj.setpoints[6].disntance_from_start = 625.0
     obj.compute_constant_timestamp()
 
-    solution = [0.0, 0.5, 
-                0.0, 0.5, 
-                0.0, 0.5,
-                0.0, 0.5, 
+    solution = [0.8, 0.5, 
+                0.5, 0.5, 
+                0.5, 0.5,
+                0.5, 0.5, 
                 0.0, 0.5, 
                 0.0, 0.5,
                 0.0, 0.5, 
@@ -47,9 +47,8 @@ if __name__ == "__main__":
 
     obj.trajectory_update()
 
-    obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 50.0, "force_simulation": True})
-    car_is_on_track = obj.is_trajectory_on_the_track()
-    if not car_is_on_track:
+    result = obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 50.0, "force_simulation": True})
+    if result < 0.0:
         print("Out of the track.")
     obj.add_visualization_list(True)
     obj.learning_visualization()

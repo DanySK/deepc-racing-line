@@ -58,9 +58,8 @@ def test_silverstore_9_percent():
 
     obj.trajectory_update()
 
-    obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 10.0, "force_simulation": True})
-    car_is_on_track = obj.is_trajectory_on_the_track()
-    if not car_is_on_track:
+    result = obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 10.0, "force_simulation": True})
+    if result < 0.0:
         print("Out of the track.")
 
 def test_silverstone_steering_spike():
@@ -102,14 +101,10 @@ def test_silverstone_steering_spike():
 
     obj.trajectory_update()
 
-    obj.run_simulation({"track_upper_bound": 4.0, "max_tracking_error": 50.0, "force_simulation": True})
-    car_is_on_track = obj.is_trajectory_on_the_track()
-    if not car_is_on_track:
+    result = obj.run_simulation({"track_upper_bound": 4.0, "max_tracking_error": 50.0, "force_simulation": True})
+    if result < 0.0:
         print("Out of the track.")
-    #obj.add_visualization_list(True)
-    #obj.learning_visualization()
-
-    velocity_list = [res.speed for res in obj.simulation_results]
+        
     steering_list = [res.steering for res in obj.simulation_actions]
     if any(abs(val) > 0.05 for val in steering_list):
         assert False, "Steering value exceeds 0.05 radians."

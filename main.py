@@ -15,11 +15,7 @@ def fitness_func(ga_instance, solution, solution_idx):
             obj.mutation_shift_fixed(i+1, solution[i*2+1])
 
         obj.trajectory_update()
-        obj.run_simulation({"track_upper_bound": 8.5})
-        car_is_on_track = obj.is_trajectory_on_the_track()
-        if not car_is_on_track:
-            return -1e9  # Return a high penalty if the car is off track
-        return -obj.laptime  # Return the laptime as the fitness value
+        return obj.run_simulation({"track_upper_bound": 8.5})
 
 def custom_initial_population(pop_size, num_genes):
     """
@@ -97,6 +93,7 @@ if __name__ == "__main__":
         initial_velocity_in=40.0,
         time_mutation_step_in=0.5,
         position_mutation_step_in=0.5,
+        memory_efficient_in=True,  # Enable memory-efficient mode
         )
 
     obj.generate_setpoints()
