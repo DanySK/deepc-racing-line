@@ -69,7 +69,7 @@ class TrajectoryGeneration:
                 w_right.append(float(row[2]))
                 w_left.append(float(row[3]))
         
-        self.outer, self.inner = self.compute_track_boundaries(self.centerline, w_left, w_right)
+        self.outer, self.inner = self._compute_track_boundaries(self.centerline, w_left, w_right)
 
         self.setpoints = []
         self.curvature_threshold = curvature_threshold_in
@@ -88,7 +88,7 @@ class TrajectoryGeneration:
         self.is_trajectory_generated = False
         self.is_error = False
 
-    def compute_track_boundaries(self, centerline, left_widths, right_widths):
+    def _compute_track_boundaries(self, centerline, left_widths, right_widths):
         """
         Computes the inner and outer boundaries of a track given its centerline 
         and the widths to the left and right at each point.
@@ -122,7 +122,7 @@ class TrajectoryGeneration:
 
         return inner_boundary, outer_boundary
     
-    def curvature_of_centerline(self, centerline):
+    def _curvature_of_centerline(self, centerline):
         """
         Computes the curvature at each point along a given centerline.
         This function calculates the heading angles between consecutive points on the centerline,
@@ -238,7 +238,7 @@ class TrajectoryGeneration:
         visual.compression(10)
         visual.generate_gif(name="img/"+self.track_name+".gif")
 
-    def generate_path(self):
+    def _generate_path(self):
         """
         Generates a smooth path based on previously generated setpoints using spline interpolation.
         This function constructs a path by extracting the x and y coordinates from each setpoint.
@@ -332,7 +332,7 @@ class TrajectoryGeneration:
         # Show the plot
         plt.show()  
 
-    def resample_path_segment(self, segment: np.ndarray, duration: float, initial_velocity: float, last_point: np.ndarray) -> np.ndarray:
+    def _resample_path_segment(self, segment: np.ndarray, duration: float, initial_velocity: float, last_point: np.ndarray) -> np.ndarray:
         """
         Resample a given path segment to match a specified duration and initial velocity.
         This function adjusts the sampling of a path segment such that the resulting
@@ -391,7 +391,7 @@ class TrajectoryGeneration:
         
         return np.array(resampled), final_velocity
 
-    def generate_trajectory(self):
+    def _generate_trajectory(self):
         """
         Generates a trajectory by matching setpoints to the closest points on a pre-generated path,
         resampling the path segments between setpoints according to their timestamps and initial velocity,
@@ -432,7 +432,7 @@ class TrajectoryGeneration:
 
             duration = self.setpoints[i+1].timestamp
             
-            resampled_segment, instant_velocity = self.resample_path_segment(segment, duration, instant_velocity, last_point)
+            resampled_segment, instant_velocity = self._resample_path_segment(segment, duration, instant_velocity, last_point)
             last_point = resampled_segment[-1]  # Update last point for the next segment
             result.append(resampled_segment)
 
@@ -455,13 +455,13 @@ class TrajectoryGeneration:
         Returns:
             float: The calculated lap time based on the generated trajectory and frequency.
         """
-        self.generate_path()
-        self.generate_trajectory()
-        self.save_trajectory(self.trajectory)
+        self._generate_path()
+        self._generate_trajectory()
+        self._save_trajectory(self.trajectory)
         self.laptime = float(len(self.trajectory))/self.frequency
         return self.laptime
 
-    def distance_of_centerline(self, index) -> float:
+    def _distance_of_centerline(self, index) -> float:
         """
         Calculates the cumulative distance along the centerline up to a specified index.
         This function computes the sum of Euclidean distances between consecutive points
@@ -478,7 +478,7 @@ class TrajectoryGeneration:
             distance += np.linalg.norm(np.array(self.centerline[i]) - np.array(self.centerline[i - 1]))
         return distance
 
-    def compute_constant_timestamp(self):
+    def _compute_constant_timestamp(self):
         """
         Computes and assigns constant timestamps to each 
         setpoint in the trajectory based on a minimal velocity.
@@ -536,7 +536,7 @@ class TrajectoryGeneration:
             self.setpoints.clear()
             print("Setpoints cleared.")
         crl = self.centerline
-        curvatures = self.curvature_of_centerline(crl)       
+        curvatures = self._curvature_of_centerline(crl)       
 
         turn_series = []
         brake_series = []
@@ -556,28 +556,28 @@ class TrajectoryGeneration:
                     speed_index = brake_series[len(brake_series) // 3]
                     brake_index = brake_series[len(brake_series) // 3 * 2]
 
-                    self.setpoints.append(usp.Universal_SetPoint(crl, self.distance_of_centerline(speed_index), "Speed")) # Speed point
-                    self.setpoints.append(usp.Universal_SetPoint(crl, self.distance_of_centerline(brake_index), "Brake")) # Brake point
+                    self.setpoints.append(usp.Universal_SetPoint(crl, self._distance_of_centerline(speed_index), "Speed")) # Speed point
+                    self.setpoints.append(usp.Universal_SetPoint(crl, self._distance_of_centerline(brake_index), "Brake")) # Brake point
                 brake_series.clear()
 
             else:
                 if len(turn_series) > 2:
-                    self.setpoints.append(usp.Universal_SetPoint(crl, self.distance_of_centerline(turn_series[0]), "Entry")) # Entry point
+                    self.setpoints.append(usp.Universal_SetPoint(crl, self._distance_of_centerline(turn_series[0]), "Entry")) # Entry point
                 if len(turn_series) > 1:
                     # Add mid point                      
                     mid_index = turn_series[len(turn_series) // 2]
-                    self.setpoints.append(usp.Universal_SetPoint(crl, self.distance_of_centerline(mid_index), "Apex")) # Mid point
+                    self.setpoints.append(usp.Universal_SetPoint(crl, self._distance_of_centerline(mid_index), "Apex")) # Mid point
                 if len(turn_series) > 2:
-                    self.setpoints.append(usp.Universal_SetPoint(crl, self.distance_of_centerline(turn_series[-1]), "Exit")) # Exit point
+                    self.setpoints.append(usp.Universal_SetPoint(crl, self._distance_of_centerline(turn_series[-1]), "Exit")) # Exit point
                 turn_series.clear()
                 brake_series.append(idx)
         
-        self.setpoints.append(usp.Universal_SetPoint(crl, self.distance_of_centerline(idx), "Brake")) # Finish point
+        self.setpoints.append(usp.Universal_SetPoint(crl, self._distance_of_centerline(idx), "Brake")) # Finish point
         
         self.is_setpoints_generated = True
-        self.compute_constant_timestamp()
+        self._compute_constant_timestamp()
 
-    def save_trajectory(self, trajectory):
+    def _save_trajectory(self, trajectory):
         """
         Saves the given trajectory to a CSV file with a unique filename based on its hash.
         The function computes a hash of the trajectory, encodes it, and uses it to generate a unique filename.
