@@ -14,3 +14,4 @@
 /paper_chart*
 /tunning
 *.csv
+*autogen.py

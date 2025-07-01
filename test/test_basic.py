@@ -28,6 +28,7 @@ def test_silverstore_9_percent():
         initial_velocity_in=30.0,
         time_mutation_step_in=0.5,
         position_mutation_step_in=0.5,
+        memory_efficient_in=True,  # Enable memory-efficient mode
         )
 
     obj.generate_setpoints()
@@ -58,7 +59,7 @@ def test_silverstore_9_percent():
 
     obj.trajectory_update()
 
-    result = obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 10.0, "force_simulation": True})
+    result = obj.run_simulation({"track_upper_bound": 8.5, "max_tracking_error": 10.0})
     if result < 0.0:
         print("Out of the track.")
 
@@ -70,7 +71,7 @@ def test_silverstone_steering_spike():
         minimal_velocity_in=30.0,
         initial_velocity_in=30.0,
         time_mutation_step_in=0.5,
-        position_mutation_step_in=0.5,
+        position_mutation_step_in=0.5
         )
 
     obj.generate_setpoints()
