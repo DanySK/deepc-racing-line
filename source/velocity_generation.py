@@ -18,6 +18,19 @@ import DeePC.source.graph as graph
 import source.velocity_setpoint as vsp
 from source.trajectory_generation import TrajectoryGeneration
 
+class BeaconState:
+    NONE = "None"
+    BEACON_FOUND = "BeaconFound"
+    BEACON_SAVED = "BeaconSaved"
+    BEACON_EXTRACTED = "BeaconExtracted"
+    def __init__(self):
+        self.state = self.NONE
+    def set_state(self, new_state):
+        if new_state not in {self.NONE, self.BEACON_FOUND, self.BEACON_SAVED, self.BEACON_EXTRACTED}:
+            raise ValueError(f"Invalid state: {new_state}")
+        self.state = new_state
+    def get_state(self):
+        return self.state
 
 class TrajectoryState:
     NONE = "None"
@@ -26,9 +39,6 @@ class TrajectoryState:
     TRAJECTORY_GENERATED = "TrajectoryGenerated"
     TRAJECTORY_SAVED = "TrajectorySaved"
     TRAJECTORY_SIMULATED = "TrajectorySimulated"
-    BEACON_FOUND = "BeaconFound"
-    BEACON_EXTRACTED = "BeaconExtracted"
-    BEACON_SAVED = "BeaconSaved"
     ERROR = "Error"
 
     def __init__(self):
@@ -42,9 +52,6 @@ class TrajectoryState:
             self.TRAJECTORY_GENERATED,
             self.TRAJECTORY_SAVED,
             self.TRAJECTORY_SIMULATED,
-            self.BEACON_FOUND,
-            self.BEACON_EXTRACTED,
-            self.BEACON_SAVED,
             self.ERROR,
         }:
             raise ValueError(f"Invalid state: {new_state}")
@@ -63,17 +70,17 @@ class TrajectoryState:
         """
         if self.state == self.NONE:
             return False
-        if self.state == state:
+        if state == self.state:
             return True
-        if self.state == self.SETPOINTS_GENERATED and state in {self.PATH_GENERATED, self.TRAJECTORY_GENERATED, self.TRAJECTORY_SIMULATED, self.TRAJECTORY_SAVED}:
+        if state == self.SETPOINTS_GENERATED and self.state in {self.PATH_GENERATED, self.TRAJECTORY_GENERATED, self.TRAJECTORY_SIMULATED, self.TRAJECTORY_SAVED}:
             return True
-        if self.state == self.PATH_GENERATED and state in {self.SETPOINTS_GENERATED, self.TRAJECTORY_SIMULATED, self.TRAJECTORY_SAVED}:
+        if state == self.PATH_GENERATED and self.state in {self.SETPOINTS_GENERATED, self.TRAJECTORY_SIMULATED, self.TRAJECTORY_SAVED}:
             return True
-        if self.state == self.TRAJECTORY_GENERATED and state in {self.TRAJECTORY_SIMULATED, self.TRAJECTORY_SAVED}:
+        if state == self.TRAJECTORY_GENERATED and self.state in {self.TRAJECTORY_SIMULATED, self.TRAJECTORY_SAVED}:
             return True
-        if self.state == self.TRAJECTORY_SAVED and state in {self.TRAJECTORY_SIMULATED}:
+        if state == self.TRAJECTORY_SAVED and self.state in {self.TRAJECTORY_SIMULATED}:
             return True
-        if self.state == self.ERROR and state in {self.SETPOINTS_GENERATED, self.ERROR}:
+        if state == self.ERROR and self.state in {self.SETPOINTS_GENERATED, self.ERROR}:
             return True
         return False
 
@@ -86,8 +93,7 @@ class VelocityGeneration(TrajectoryGeneration):
             minimal_straight_length_in: int = 7,
             minimal_velocity_in: float = 10.0,
             initial_velocity_in: float = 10.0,
-            time_mutation_step_in: float = 0.2,
-            position_mutation_step_in: float = 0.2,
+            max_shift: float = 10.0,
             num_cpus: int = 1,
             memory_efficient_in: bool = False,
             ):
@@ -116,12 +122,12 @@ class VelocityGeneration(TrajectoryGeneration):
             minimal_straight_length_in=minimal_straight_length_in,
             minimal_velocity_in=minimal_velocity_in,
             initial_velocity_in=initial_velocity_in,
-            time_mutation_step_in=time_mutation_step_in,
-            position_mutation_step_in=position_mutation_step_in,
             memory_efficient_in=memory_efficient_in
         )
+        self.max_shift = max_shift
         self.num_cpus = num_cpus
         self.state = [TrajectoryState()] * self.num_cpus
+        self.beacon_state = [BeaconState()] * self.num_cpus
 
         self.setpoints = [[] * self.num_cpus]
         self.path = [[] * self.num_cpus]
@@ -134,6 +140,7 @@ class VelocityGeneration(TrajectoryGeneration):
         del self.is_trajectory_generated
         del self.is_setpoints_generated
         del self.is_error
+        del self.initial_velocity
 
     def generate_setpoints(self):
         """
@@ -173,7 +180,7 @@ class VelocityGeneration(TrajectoryGeneration):
 
             if idx == 0:
                 # First point
-                first = vsp.Velocity_SetPoint(crl, 0.0, vsp.Velocity_SetPoint.SPEED) # Speed point
+                first = vsp.Velocity_SetPoint(crl, 0.0, vsp.Velocity_SetPoint.SPEED, max_orthogonal_shift=self.max_shift) # Speed point
                 [element.append(first) for element in self.setpoints] # Start point
                 continue
             
@@ -183,8 +190,8 @@ class VelocityGeneration(TrajectoryGeneration):
                 if len(brake_series) > self.minimal_straight_length:
                     speed_index = brake_series[len(brake_series) // 3]
                     brake_index = brake_series[len(brake_series) // 3 * 2]
-                    speed_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(speed_index), vsp.Velocity_SetPoint.SPEED) # Speed point
-                    brake_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(brake_index), vsp.Velocity_SetPoint.BRAKE) # Brake point
+                    speed_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(speed_index), vsp.Velocity_SetPoint.SPEED, max_orthogonal_shift=self.max_shift) # Speed point
+                    brake_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(brake_index), vsp.Velocity_SetPoint.BRAKE, max_orthogonal_shift=self.max_shift) # Brake point
                     [element.append(speed_point) for element in self.setpoints] # Speed point
                     [element.append(brake_point) for element in self.setpoints] # Brake point
 
@@ -192,25 +199,25 @@ class VelocityGeneration(TrajectoryGeneration):
 
             else:
                 if len(turn_series) > 2:
-                    entry_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(turn_series[0]), vsp.Velocity_SetPoint.ENTRY) # Entry point
+                    entry_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(turn_series[0]), vsp.Velocity_SetPoint.ENTRY, max_orthogonal_shift=self.max_shift) # Entry point
                     [element.append(entry_point) for element in self.setpoints] # Entry point
                 if len(turn_series) > 1:
                     # Add mid point                      
                     mid_index = turn_series[len(turn_series) // 2]
-                    mid_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(mid_index), vsp.Velocity_SetPoint.APEX) # Apex point
+                    mid_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(mid_index), vsp.Velocity_SetPoint.APEX, max_orthogonal_shift=self.max_shift) # Apex point
                     [element.append(mid_point) for element in self.setpoints] # Apex point
                 if len(turn_series) > 2:
-                    exit_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(turn_series[-1]), vsp.Velocity_SetPoint.EXIT) # Exit point
+                    exit_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(turn_series[-1]), vsp.Velocity_SetPoint.EXIT, max_orthogonal_shift=self.max_shift) # Exit point
                     [element.append(exit_point) for element in self.setpoints] # Exit point
                 turn_series.clear()
                 brake_series.append(idx)
         
-        finish_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(idx), vsp.Velocity_SetPoint.BRAKE) # Finish point
+        finish_point = vsp.Velocity_SetPoint(crl, self._distance_of_centerline(idx), vsp.Velocity_SetPoint.BRAKE, max_orthogonal_shift=self.max_shift) # Finish point
         [element.append(finish_point) for element in self.setpoints] # Finish point
 
         for every in self.setpoints:
             for each in every:
-                each.set_velocity(self.minimal_velocity)
+                each.set_basic_velocity(self.minimal_velocity)
 
         for each in self.state:
             each.set_state(TrajectoryState.SETPOINTS_GENERATED)
@@ -410,7 +417,7 @@ class VelocityGeneration(TrajectoryGeneration):
 
         result = []  # Start with the first setpoint position
         last_point = self.setpoints[cpu_id][0].get_position()
-        previous_velocity = self.initial_velocity
+        previous_velocity = self.setpoints[cpu_id][0].get_velocity()
 
         for i in range(len(matched_indices) - 1):
             idx_start = int(matched_indices[i])
@@ -501,7 +508,6 @@ class VelocityGeneration(TrajectoryGeneration):
         filename = os.path.join("img", self.track_name + "_" + str(cpu_id) + "_telemetry.pdf")
         plt.savefig(filename)
 
-
     def save_trajectory(self, cpu_id: int = 0, force_simulation: bool = False):
         """
         Saves the given trajectory to a CSV file with a unique filename based on its hash.
@@ -528,7 +534,7 @@ class VelocityGeneration(TrajectoryGeneration):
 
         if self.memory_efficient and os.path.exists(beacon_file) and not force_simulation:
             print("Beacon file founded, skipping trajectory saving.")
-            self.state[cpu_id].set_state(TrajectoryState.BEACON_FOUND)
+            self.beacon_state[cpu_id].set_state(BeaconState.BEACON_FOUND)
         else:
             output_file = os.path.join(self.output_folder, self.track_name+self.hash+".csv")
             with open(output_file, mode='w', newline='') as csv_file:
@@ -593,13 +599,13 @@ class VelocityGeneration(TrajectoryGeneration):
         if cpu_id > self.num_cpus:
             raise ValueError(f"Invalid CPU ID. Must be less than number of cores.")
         
-        if self.state[cpu_id].get_state() == TrajectoryState.BEACON_FOUND:
+        if self.beacon_state[cpu_id].get_state() == BeaconState.BEACON_FOUND:
             beacon_file = os.path.join(self.output_folder, self.track_name+self.hash+".txt")
             if os.path.exists(beacon_file):
                 with open(beacon_file, "r") as f:
                     value = float(f.read().strip())
                     print(f"Simulation skipped, returning value from beacon file: {value}")
-                    self.state[cpu_id].set_state(TrajectoryState.BEACON_EXTRACTED)
+                    self.beacon_state[cpu_id].set_state(BeaconState.BEACON_EXTRACTED)
                     return value
             else:
                 raise Exception("Beacon file does not exist on disk. Please check the output folder.")
@@ -634,7 +640,7 @@ class VelocityGeneration(TrajectoryGeneration):
         if is_error or not car_is_on_track:
             returned_value = -1e8
         else:
-            returned_value = self.laptime
+            returned_value = self.laptime[cpu_id]
         self.state[cpu_id].set_state(TrajectoryState.TRAJECTORY_SIMULATED)
 
         if self.memory_efficient:
@@ -643,9 +649,10 @@ class VelocityGeneration(TrajectoryGeneration):
             deepc_file = obj.get_file_name()
             os.remove(deepc_file+".json")
             os.remove(deepc_file+".npy")
+            beacon_file = os.path.join(self.output_folder, self.track_name+self.hash+".txt")
             with open(beacon_file, "w") as f:
                 f.write(str(returned_value))
-            self.state[cpu_id].set_state(TrajectoryState.BEACON_SAVED)
+            self.beacon_state[cpu_id].set_state(BeaconState.BEACON_SAVED)
 
         return returned_value
     
@@ -686,122 +693,50 @@ class VelocityGeneration(TrajectoryGeneration):
         visual.compression(10)
         visual.generate_gif(name="img/"+self.track_name+".gif")
    
-    def mutation_shift_fixed(self, number, random_number: float, perpendicular=True):
+    def mutatuion(self, solution, cpu_id: int = 0):
         """
-        Applies a fixed mutation shift to a setpoint in either the perpendicular or directional direction.
-        This function mutates the position of a setpoint in the trajectory by either shifting it orthogonally (perpendicular to the path)
-        or along the direction of the path, based on the provided parameters. The amount of shift is determined by a random number and
-        mutation step size. After applying the shift, the setpoint's shifted position is updated.
+        Applies a mutation to the trajectory solution by randomly shifting setpoints and timestamps.
+        This function iterates through the setpoints of the trajectory and applies a mutation based on
+        a random number. The mutation can either shift the position of the setpoint in a perpendicular
+        or directional manner, or mutate the timestamp of the setpoint.
         Args:
-            number (int): Index of the setpoint to mutate in the setpoints list.
-            random_number (float): A random value in the range [0, 1] used to determine the magnitude and direction of the shift.
-            perpendicular (bool, optional): If True, applies a perpendicular (orthogonal) shift; if False, applies a directional shift. Defaults to True.
+            solution (list): A list of setpoints representing the trajectory.
         Returns:
             None
         """
-        if perpendicular:
-            self.setpoints[number].orthogonalshift = (random_number * self.orthogonalshift_max * 2 - self.orthogonalshift_max) * self.position_mutation_step
-        else:
-            if number > 0:
-                lower = self.setpoints[number-1].disntance_from_start
-            else:
-                lower = 0.0
-            if number < len(self.setpoints) - 1:
-                upper = self.setpoints[number+1].disntance_from_start
-            else:
-                upper = self.setpoints[number].disntance_from_start
-            absolute_shift = self.position_mutation_step * random_number * (upper - lower) + lower
-            relative_shift = absolute_shift - self.setpoints[number].disntance_from_start
-            self.setpoints[number].directionalshift = relative_shift
-        self.setpoints[number].update_shifted_position()
-
-    def mutation_shift_random_walk(self, number, random_number: float, perpendicular=True):
-        """
-        Applies a random walk mutation to the shift of a setpoint, modifying its orthogonal shift.
-        This function perturbs the orthogonal shift of a specified setpoint by a random amount, simulating a mutation step in trajectory generation. The shift is calculated based on a random number and the maximum allowed orthogonal shift. Only perpendicular (orthogonal) mutations are currently supported.
-        Args:
-            number (int): Index of the setpoint in the setpoints list to mutate.
-            random_number (float): A random float in [0, 1) used to determine the magnitude and direction of the shift.
-            perpendicular (bool, optional): If True, applies a perpendicular (orthogonal) shift. If False, raises NotImplementedError. Default is True.
-        Returns:
-            None
-        """
-        if perpendicular:
-            shift = random_number * self.orthogonalshift_max * 2 - self.orthogonalshift_max
-            self.setpoints[number].orthogonalshift += shift * self.position_mutation_step
-        else:
-            raise NotImplementedError("Non-perpendicular shift mutation is not implemented.")
-        self.setpoints[number].update_shifted_position()
-
-    def mutation_timestamp_random_walk(self, number, random_number: float):
-        """
-        Mutates the timestamp of a setpoint using a random walk approach.
-        This function adjusts the timestamp of a specified setpoint (except the first one)
-        by adding a step determined by a random number, the setpoint's maximum timestamp,
-        and a predefined mutation step size. This is typically used in trajectory generation
-        algorithms to introduce variability or noise into the timing of setpoints.
-        Args:
-            number (int): The index of the setpoint to mutate. Must not be 0, as the first setpoint's timestamp cannot be mutated.
-            random_number (float): A random float value (typically in the range [0, 1]) used to scale the mutation step.
-        Raises:
-            ValueError: If attempting to mutate the timestamp of the first setpoint (number == 0).
-        Returns:
-            None
-        """
-        if number == 0:
-            raise ValueError("Cannot mutate the timestamp of the first setpoint (initial velocity).")
-        else:
-            step = random_number * self.setpoints[number].max_timestamp
-            self.setpoints[number].timestamp += step*self.time_mutation_step
-
-    def mutation_timestamp_fixed(self, number, random_number: float):
-        """
-        Mutates the timestamp of a setpoint at the specified index, except for the first setpoint.
-        This function updates the `timestamp` attribute of the setpoint at the given `number` index
-        by applying a mutation based on a random factor and a predefined mutation step. The mutation
-        is constrained by the setpoint's `max_timestamp`. The first setpoint (index 0) cannot be mutated,
-        and attempting to do so will raise a ValueError.
-        Args:
-            number (int): The index of the setpoint whose timestamp is to be mutated. Must not be 0.
-            random_number (float): A random float value (typically in [0, 1]) used to scale the mutation.
-        Returns:
-            None
-        Raises:
-            ValueError: If attempting to mutate the timestamp of the first setpoint (index 0).
-        """
-        if number == 0:
-            raise ValueError("Cannot mutate the timestamp of the first setpoint (initial velocity).")
-        else:
-            self.setpoints[number].timestamp = (1.0 - (random_number * self.time_mutation_step)) * self.setpoints[number].max_timestamp
-
-    def compute_advance_timestamp(self, parameters_in: dict = {}, up_to_setpoint: int = -1):
-        """
-        Computes and updates the timestamps of all setpoints based on their distances from the start.
-        This method iterates through the setpoints and calculates the timestamp for each setpoint
-        based on its distance from the start and a predefined minimal velocity. The first setpoint
-        is assigned a timestamp of 0.0, while subsequent setpoints are assigned timestamps that
-        ensure a consistent progression along the trajectory.
-        Args:
-            None
-        Returns:
-            None
-        """
-        self.trajectory_update()
-        previous_result = self.run_simulation(parameters_in)
-        if previous_result < 0.0:
-            raise ValueError("Simulation failed, cannot compute advance timestamp.")
+        if cpu_id > self.num_cpus:
+            raise ValueError(f"Invalid CPU ID. Must be less than number of cores.")
+        if not self.state[cpu_id].at_least(TrajectoryState.SETPOINTS_GENERATED):
+            raise Exception("Setpoints must be generated before applying mutation.")
         
-        for i in range(1, len(self.setpoints[:up_to_setpoint])):
-            print(f"Computing advance timestamp for setpoint {i}...")
-            new_result = previous_result
-            while new_result <= previous_result and new_result > 0.0:
-                previous_result = new_result
-                self.setpoints[i].timestamp -= 0.1
-                self.trajectory_update()
-                new_result = self.run_simulation(parameters_in)
-            self.setpoints[i].timestamp += 0.1  # Rollback to the last successful timestamp
-        print("Advance timestamp computed successfully.")
-        for i in range(1, len(self.setpoints[:up_to_setpoint])):
-            print(f"Setpoint {i} timestamp: {self.setpoints[i].timestamp}")
+        velocity_range = 10.0 # 10 m/s
+        for i in range(int(len(solution)/2)):
+            # even index: mutate position
+            shift = (solution[i*2] - 0.5) * 2.0 * self.max_shift
+            if self.setpoints[cpu_id][i+1].description == vsp.Velocity_SetPoint.BRAKE:
+                self.setpoints[cpu_id][i+1].set_shift(shift, direct = True)
+            else:
+                self.setpoints[cpu_id][i+1].set_shift(shift, direct = True)
+            # odd index: mutate velocity
+            velocity_shift = (solution[i*2 + 1] - 0.5) * 2.0 * velocity_range
+            self.setpoints[cpu_id][i+1].set_velocity_shift(velocity_shift)
+
+    def pre_computation_velocity(self, up_to_num_setpoint: int, parameters_in: dict = {}):
+        result = self.trajectory_generate(parameters_in, 0)
+        if result < 0:
+            raise Exception("Simulation failed, please check the parameters or trajectory.")
+        
+        for i in range(1, up_to_num_setpoint):
+            is_valid = True
+            velocity = self.minimal_velocity
+            while is_valid:
+                velocity += 5.0
+                self.setpoints[0][i].set_basic_velocity(velocity)
+                result = self.trajectory_generate(parameters_in=parameters_in, cpu_id=0)
+                is_valid = result >= 0
+            self.setpoints[0][i].set_basic_velocity(velocity - 5.0)
+        for i in range(1, self.num_cpus):
+            self.setpoints[i] = self.setpoints[0].copy()
+        
 
 

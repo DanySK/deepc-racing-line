@@ -72,6 +72,7 @@ class Velocity_SetPoint:
         self.max_velocity = max_velocity
         # Local variables
         self.velocity = 0.0
+        self.velocityshift = 0.0
         self.directionalshift = 0.0
         self.orthogonalshift = 0.0
         self.is_position_updated = False
@@ -104,10 +105,9 @@ class Velocity_SetPoint:
             self.orthogonalshift (float): Shift perpendicular to the centerline.
         """
         if self.is_position_updated:
-            print("Position already updated. Skipping update.")
             return
         
-        if self.velocity <= 0.0:
+        if self.velocity + self.velocityshift <= 0.0:
             raise ValueError("Velocity must be a positive value.")
 
         distances = [0]
@@ -166,7 +166,7 @@ class Velocity_SetPoint:
         
     def get_velocity(self):
         if self.is_position_updated:
-            return self.velocity
+            return self.velocity + self.velocityshift
         else:
             raise ValueError("After change, set-point has not been updated. Call update() first.")
         
@@ -174,7 +174,7 @@ class Velocity_SetPoint:
     #### API - Set #####
     ####################
 
-    def set_velocity(self, velocity: float):
+    def set_basic_velocity(self, velocity: float):
         """
         Sets the velocity for the set-point.
         Args:
@@ -185,6 +185,19 @@ class Velocity_SetPoint:
         if velocity > self.max_velocity:
             raise ValueError("Velocity is too high. Maximum allowed is 100.0.")
         self.velocity = velocity
+        self.is_position_updated = False
+
+    def set_velocity_shift(self, velocity_shift: float):
+        """
+        Sets the velocity shift for the set-point.
+        Args:
+            velocity_shift (float): The new velocity shift value.
+        """
+        if self.velocity + velocity_shift <= 0.0:
+            raise ValueError("Velocity shift cannot result in a non-positive velocity.")
+        if self.velocity + velocity_shift > self.max_velocity:
+            raise ValueError(f"Velocity shift is too high. Maximum allowed is {self.max_velocity}.")
+        self.velocityshift = velocity_shift
         self.is_position_updated = False
 
     def set_shift(self, shift: float, direct: bool = False):
@@ -203,6 +216,7 @@ class Velocity_SetPoint:
             if abs(shift) > self.max_orthogonal_shift:
                 raise ValueError(f"Shift is too high. Maximum allowed is lower.")
             self.orthogonalshift = shift
+        self.is_position_updated = False
 
     def set_distance_from_start(self, distance: float):
         """
