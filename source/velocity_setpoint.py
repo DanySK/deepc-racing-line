@@ -29,7 +29,15 @@ and use "get" methods to retrieve results.
 """
 
 class Velocity_SetPoint:
-    def __init__(self, centerline: list, distance_from_start: float, description='None', max_orthogonal_shift=10.0, max_velocity=100.0):
+
+    NONE = "None"
+    SPEED = "Speed"
+    BRAKE = "Brake"
+    ENTRY = "Entry"
+    APEX = "Apex"
+    EXIT = "Exit"
+
+    def __init__(self, centerline: list, distance_from_start: float, description=NONE, max_orthogonal_shift=10.0, max_velocity=100.0):
         """
         Initializes a new instance of the set-point. 
         This class represents a point along a centerline 
@@ -54,13 +62,9 @@ class Velocity_SetPoint:
         # Initializes a new instance of the class with the provided centerline, 
         # distance from start, and an optional description.
         self.centerline = centerline.copy()
-        if distance_from_start < 0.0:
-            raise ValueError("Distance from start cannot be negative.")
         self.length_of_centerline = sum(np.linalg.norm(np.array(self.centerline[i]) - np.array(self.centerline[i - 1])) for i in range(1, len(self.centerline)))
-        if distance_from_start > self.length_of_centerline:
-            raise ValueError(f"Distance from start cannot exceed the length of the centerline.")
-        self.distance_from_start = distance_from_start
-        allowed_descriptions = ["Speed", "Brake", "Entry", "Apex", "Exit", "None"]
+        self.set_distance_from_start(distance_from_start)
+        allowed_descriptions = [self.SPEED, self.BRAKE, self.ENTRY, self.APEX, self.EXIT, self.NONE]
         if description not in allowed_descriptions:
             raise ValueError(f"Description must be one of {allowed_descriptions}.")
         self.description = description
@@ -160,6 +164,12 @@ class Velocity_SetPoint:
         else:
             raise ValueError("After change, set-point has not been updated. Call update() first.")
         
+    def get_velocity(self):
+        if self.is_position_updated:
+            return self.velocity
+        else:
+            raise ValueError("After change, set-point has not been updated. Call update() first.")
+        
     ####################
     #### API - Set #####
     ####################
@@ -193,3 +203,16 @@ class Velocity_SetPoint:
             if abs(shift) > self.max_orthogonal_shift:
                 raise ValueError(f"Shift is too high. Maximum allowed is lower.")
             self.orthogonalshift = shift
+
+    def set_distance_from_start(self, distance: float):
+        """
+        Sets the distance from the start for the set-point.
+        Args:
+            distance (float): The new distance from the start.
+        """
+        if distance < 0.0:
+            raise ValueError("Distance from start cannot be negative.")
+        if distance > self.length_of_centerline:
+            raise ValueError(f"Distance from start cannot exceed the length of the centerline.")
+        self.distance_from_start = distance
+        self.is_position_updated = False
