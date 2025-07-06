@@ -638,7 +638,7 @@ class VelocityGeneration(TrajectoryGeneration):
         is_error = obj.state.is_error()
         car_is_on_track = self.is_trajectory_on_the_track(cpu_id)
         if is_error or not car_is_on_track:
-            returned_value = -1e8
+            returned_value = 1e8
         else:
             returned_value = self.laptime[cpu_id]
         self.state[cpu_id].set_state(TrajectoryState.TRAJECTORY_SIMULATED)
@@ -716,7 +716,7 @@ class VelocityGeneration(TrajectoryGeneration):
             if self.setpoints[cpu_id][i+1].description == vsp.Velocity_SetPoint.BRAKE:
                 self.setpoints[cpu_id][i+1].set_shift(shift, direct = True)
             else:
-                self.setpoints[cpu_id][i+1].set_shift(shift, direct = True)
+                self.setpoints[cpu_id][i+1].set_shift(shift, direct = False)
             # odd index: mutate velocity
             velocity_shift = (solution[i*2 + 1] - 0.5) * 2.0 * velocity_range
             self.setpoints[cpu_id][i+1].set_velocity_shift(velocity_shift)
