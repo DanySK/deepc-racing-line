@@ -20,7 +20,7 @@ def fitness_func(ga_instance, solution, solution_idx):
     global obj
     obj.mutatuion(solution, 0)
     value = obj.trajectory_generate(parameters_in, 0)
-    return value
+    return -1e8 if value < 0.0 else -value
 
 def custom_initial_population(pop_size, num_genes):
     """
@@ -51,7 +51,7 @@ def custom_mutation(offspring, ga_instance):
     Mutates each gene with a certain probability and applies a custom logic.
     """
     global rng_ga
-    mutation_range = 0.3  # 20% range to mutate each gene
+    mutation_range = 0.05  # 20% range to mutate each gene
     how_many_genes = offspring.shape[1] // 3  # Number of genes to mutate
 
     selector = rng_ga.integers(0, offspring.shape[1], size=how_many_genes)
@@ -93,10 +93,6 @@ if __name__ == "__main__":
     [element[6].set_distance_from_start(625.0) for element in obj.setpoints]
     obj.setpoints = [element[:9] for element in obj.setpoints]
     obj.pre_computation_velocity(8, parameters_in)
-    for i in range(len(obj.setpoints[0])):
-        value = obj.setpoints[0][i].get_velocity()
-        print(f"Setpoint {i} velocity: {value}")
-    exit()
 
     # Creating an instance of the GA class inside the ga module. 
     # Some parameters are initialized within the constructor.
@@ -105,7 +101,7 @@ if __name__ == "__main__":
     solution_per_pop = 100  # Number of solutions in the population
 
     ga_instance = pygad.GA(
-        num_generations=10,
+        num_generations=100,
         sol_per_pop=solution_per_pop, 
         num_parents_mating=solution_per_pop // 2,  # Number of parents to mate
         fitness_func=fitness_func,        
