@@ -52,7 +52,7 @@ def test_zero_velocity():
 def test_set_zero_velocity():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
     try:
-        test_obj.set_velocity(0.0)
+        test_obj.set_basic_velocity(0.0)
         test_obj.update()
         assert False, "Expected ValueError for zero velocity"
     except ValueError as e:
@@ -61,7 +61,7 @@ def test_set_zero_velocity():
 def test_negative_velocity():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
     try:
-        test_obj.set_velocity(-50.0)
+        test_obj.set_basic_velocity(-50.0)
         test_obj.update()
         assert False, "Expected ValueError for negative velocity"
     except ValueError as e:
@@ -69,14 +69,14 @@ def test_negative_velocity():
 
 def test_positive_velocity():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
-    test_obj.set_velocity(50.0)
+    test_obj.set_basic_velocity(50.0)
     test_obj.update()
     pos = test_obj.get_position()
 
 def test_maximum_velocity():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
     try:
-        test_obj.set_velocity(150.0)
+        test_obj.set_basic_velocity(150.0)
         test_obj.update()
         assert False, "Expected ValueError for velocity exceeding maximum"
     except ValueError as e:
@@ -84,7 +84,7 @@ def test_maximum_velocity():
 
 def test_get_distance_from_start():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
-    test_obj.set_velocity(50.0)
+    test_obj.set_basic_velocity(50.0)
     test_obj.set_shift(2.0, direct=True)  # No shift
     test_obj.update()
     distance = test_obj.get_distance_from_start()
@@ -92,7 +92,7 @@ def test_get_distance_from_start():
 
 def test_get_subpoint():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
-    test_obj.set_velocity(50.0)
+    test_obj.set_basic_velocity(50.0)
     test_obj.set_shift(2.0, direct=True)  # Small shift
     test_obj.update()
     subpoint = test_obj.get_subpoint()
@@ -101,7 +101,7 @@ def test_get_subpoint():
 
 def test_get_position_without_update():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
-    test_obj.set_velocity(50.0)
+    test_obj.set_basic_velocity(50.0)
     try:
         pos = test_obj.get_position()
         assert False, "Expected ValueError for position without update"
@@ -110,7 +110,7 @@ def test_get_position_without_update():
 
 def test_get_subpoint_without_update():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
-    test_obj.set_velocity(50.0)
+    test_obj.set_basic_velocity(50.0)
     try:
         subpoint = test_obj.get_subpoint()
         assert False, "Expected ValueError for subpoint without update"
@@ -119,7 +119,7 @@ def test_get_subpoint_without_update():
 
 def test_get_distance_without_update():
     test_obj = Velocity_SetPoint(centerline, 10.0, description='None', max_orthogonal_shift=10.0, max_velocity=100.0)
-    test_obj.set_velocity(50.0)
+    test_obj.set_basic_velocity(50.0)
     try:
         distance = test_obj.get_distance_from_start()
         assert False, "Expected ValueError for distance without update"
