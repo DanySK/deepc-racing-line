@@ -7,12 +7,17 @@ from source.velocity_generation import VelocityGeneration
 import numpy as np
 import matplotlib.pyplot as plt
 
+N = 100
 parameters_in = {
         "track_upper_bound": 100.0, 
         "max_tracking_error": 50.0, 
-        "N": 100,
-        "lambda_g": 10.0 * float(100) / 100.0,
+        "N": N,
+        "lambda_g": 10.0 * float(N) / 100.0,
         "prediction_horizon": 8,
+        "Q": [1, 1, 1, 100],
+        "R": [0.0, 0.0],
+        "lambda_g": 10.0 * float(N) / 100.0,
+        "lambda_y": [2e2, 2e2, 2e2, 2e2],
     }
 
 if __name__ == "__main__":
@@ -38,28 +43,21 @@ if __name__ == "__main__":
     [element.pop(7) for element in obj.setpoints]
     [element[6].set_distance_from_start(625.0) for element in obj.setpoints]
     obj.setpoints = [element[:9] for element in obj.setpoints]
-    obj.pre_computation_velocity(8, parameters_in)
+    obj.pre_computation_velocity(9, parameters_in)
 
     solution = [
-        0.48400109,
-        0.54758911,
-        0.47589581,
-        0.46827596,
-        0.51989637,
-        0.44729622,
-        0.53690519,
-        0.46244323,
-        0.3997809,
-        0.51629777,
-        0.52296351,
-        0.50541563,
-        0.51086575,
-        0.60710781,
-        0.47044337,
-        0.49551292
+        0.98576964,
+        0.68228289,
+        0.31968164,
+        0.12275688,
+        0.36608031,
+        0.49419921,
+        0.65798239,
+        0.47230034,
     ]
+    obj.mutatuion_path(solution, 0)
 
-    obj.telemetry_generation()
+    obj.telemetry_generation(parameters_in=parameters_in)
     
 
     

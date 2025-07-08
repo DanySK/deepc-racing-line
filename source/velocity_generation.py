@@ -603,10 +603,11 @@ class VelocityGeneration(TrajectoryGeneration):
             beacon_file = os.path.join(self.output_folder, self.track_name+self.hash+".txt")
             if os.path.exists(beacon_file):
                 with open(beacon_file, "r") as f:
-                    value = float(f.read().strip())
-                    print(f"Simulation skipped, returning value from beacon file: {value}")
+                    value = float(f.readline().strip())
+                    error = float(f.readline().strip())
+                    print(f"Simulation skipped, returning value from beacon file: {value, error}")
                     self.beacon_state[cpu_id].set_state(BeaconState.BEACON_EXTRACTED)
-                    return value
+                    return (value, error)
             else:
                 raise Exception("Beacon file does not exist on disk. Please check the output folder.")
 
@@ -638,9 +639,9 @@ class VelocityGeneration(TrajectoryGeneration):
         is_error = obj.state.is_error()
         car_is_on_track = self.is_trajectory_on_the_track(cpu_id)
         if is_error or not car_is_on_track:
-            returned_value = 1e8
+            returned_value = (1e8, 1e8)
         else:
-            returned_value = self.laptime[cpu_id]
+            returned_value = (self.laptime[cpu_id], self.rss[cpu_id])
         self.state[cpu_id].set_state(TrajectoryState.TRAJECTORY_SIMULATED)
 
         if self.memory_efficient:
@@ -651,7 +652,8 @@ class VelocityGeneration(TrajectoryGeneration):
             os.remove(deepc_file+".npy")
             beacon_file = os.path.join(self.output_folder, self.track_name+self.hash+".txt")
             with open(beacon_file, "w") as f:
-                f.write(str(returned_value))
+                f.write(str(returned_value[0])+"\n")
+                f.write(str(returned_value[1]))
             self.beacon_state[cpu_id].set_state(BeaconState.BEACON_SAVED)
 
         return returned_value
@@ -709,7 +711,7 @@ class VelocityGeneration(TrajectoryGeneration):
         if not self.state[cpu_id].at_least(TrajectoryState.SETPOINTS_GENERATED):
             raise Exception("Setpoints must be generated before applying mutation.")
         
-        velocity_range = 10.0 # 10 m/s
+        velocity_range = 2.0 # 10 m/s
         for i in range(int(len(solution)/2)):
             # even index: mutate position
             shift = (solution[i*2] - 0.5) * 2.0 * self.max_shift
@@ -721,8 +723,33 @@ class VelocityGeneration(TrajectoryGeneration):
             velocity_shift = (solution[i*2 + 1] - 0.5) * 2.0 * velocity_range
             self.setpoints[cpu_id][i+1].set_velocity_shift(velocity_shift)
 
+    def mutatuion_path(self, solution, cpu_id: int = 0):
+        """
+        Applies a mutation to the trajectory solution by randomly shifting setpoints and timestamps.
+        This function iterates through the setpoints of the trajectory and applies a mutation based on
+        a random number. The mutation can either shift the position of the setpoint in a perpendicular
+        or directional manner, or mutate the timestamp of the setpoint.
+        Args:
+            solution (list): A list of setpoints representing the trajectory.
+        Returns:
+            None
+        """
+        if cpu_id > self.num_cpus:
+            raise ValueError(f"Invalid CPU ID. Must be less than number of cores.")
+        if not self.state[cpu_id].at_least(TrajectoryState.SETPOINTS_GENERATED):
+            raise Exception("Setpoints must be generated before applying mutation.")
+        
+        velocity_range = 2.0 # 10 m/s
+        for i in range(len(solution)):
+            # even index: mutate position
+            shift = (solution[i] - 0.5) * 2.0 * self.max_shift
+            if self.setpoints[cpu_id][i+1].description == vsp.Velocity_SetPoint.BRAKE:
+                self.setpoints[cpu_id][i+1].set_shift(shift, direct = True)
+            else:
+                self.setpoints[cpu_id][i+1].set_shift(shift, direct = False)
+
     def pre_computation_velocity(self, up_to_num_setpoint: int, parameters_in: dict = {}):
-        result = self.trajectory_generate(parameters_in, 0)
+        (result, error) = self.trajectory_generate(parameters_in, 0)
         if result < 0:
             raise Exception("Simulation failed, please check the parameters or trajectory.")
         
@@ -732,8 +759,8 @@ class VelocityGeneration(TrajectoryGeneration):
             while is_valid:
                 velocity += 5.0
                 self.setpoints[0][i].set_basic_velocity(velocity)
-                result = self.trajectory_generate(parameters_in=parameters_in, cpu_id=0)
-                is_valid = result >= 0
+                (result, error) = self.trajectory_generate(parameters_in=parameters_in, cpu_id=0)
+                is_valid = error < 5.0
             self.setpoints[0][i].set_basic_velocity(velocity - 5.0)
         for i in range(1, self.num_cpus):
             self.setpoints[i] = self.setpoints[0].copy()

@@ -7,20 +7,22 @@ from source.velocity_generation import VelocityGeneration
 import numpy as np
 import pygad
 
+N = 100
 parameters_in = {
         "track_upper_bound": 100.0, 
         "max_tracking_error": 50.0, 
-        "N": 100,
-        "lambda_g": 10.0 * float(100) / 100.0,
+        "N": N,
+        "lambda_g": 10.0 * float(N) / 100.0,
         "prediction_horizon": 8,
     }
 
 def fitness_func(ga_instance, solution, solution_idx):
         
     global obj
-    obj.mutatuion(solution, 0)
-    value = obj.trajectory_generate(parameters_in, 0)
-    return -value
+    obj.mutatuion_path(solution, 0)
+    result = obj.trajectory_generate(parameters_in, 0)
+    returnable = np.array([-result[0], -result[1]])
+    return -result[1]
 
 def custom_initial_population(pop_size, num_genes):
     """
@@ -30,20 +32,22 @@ def custom_initial_population(pop_size, num_genes):
     """
     # Example: Uniform random initialization in [0, 1]
     # Create a default individual: [0.5, 1.0, 0.5, 1.0, ...]
-    default_genes = [
-        0.5, 0.5,   # Setpoint 1
-        0.5, 0.5,   # Setpoint 2
-        0.5, 0.5,   # Setpoint 3
-        0.5, 0.5,   # Setpoint 4
-        0.5, 0.5,   # Setpoint 5
-        0.5, 0.5,   # Setpoint 6
-        0.5, 0.5,   # Setpoint 7
-        0.5, 0.5    # Setpoint 8
-    ]
+    default_genes = [0.5] * num_genes  # Initialize with 0.5 for all genes
     population = []
     for _ in range(pop_size):
         population.append(default_genes)
     return np.array(population)
+
+def restore_initial_population(pop_size, individual):
+    """
+    Restores the initial population to its default state.
+    This is useful if you want to reset the population during the GA run.
+    """
+    population = []
+    for _ in range(pop_size):
+        population.append(individual)
+    return np.array(population)
+
 
 def custom_mutation(offspring, ga_instance):
     """
@@ -51,8 +55,8 @@ def custom_mutation(offspring, ga_instance):
     Mutates each gene with a certain probability and applies a custom logic.
     """
     global rng_ga
-    mutation_range = 0.1  # 10% range to mutate each gene
-    how_many_genes = offspring.shape[1] // 3  # Number of genes to mutate
+    mutation_range = 0.2  # 100% range to mutate each gene
+    how_many_genes = 1 #offspring.shape[1] // 3  # Number of genes to mutate
 
     selector = rng_ga.integers(0, offspring.shape[1], size=how_many_genes)
 
@@ -66,6 +70,11 @@ def custom_mutation(offspring, ga_instance):
             offspring[chromosome_idx, gene_idx] = new_value
     return offspring
 
+def on_generation(ga_instance):
+
+    print("Generation = {generation}".format(generation=ga_instance.generations_completed))
+    #print("Fitness of population : ", ga_instance.last_generation_fitness)
+    print("Best individual: ", np.max(ga_instance.last_generation_fitness))
 
 if __name__ == "__main__":
     # Set numpy random seed for reproducibility
@@ -92,13 +101,12 @@ if __name__ == "__main__":
     [element.pop(7) for element in obj.setpoints]
     [element[6].set_distance_from_start(625.0) for element in obj.setpoints]
     obj.setpoints = [element[:9] for element in obj.setpoints]
-    obj.pre_computation_velocity(8, parameters_in)
-
+    obj.pre_computation_velocity(9, parameters_in)
     # Creating an instance of the GA class inside the ga module. 
     # Some parameters are initialized within the constructor.
     gene_space = {'low': 0.0, 'high': 1.0}  # Range for each gene
-    num_genes = 16  # Number of genes in the solution
-    solution_per_pop = 100  # Number of solutions in the population
+    num_genes = 8  # Number of genes in the solution
+    solution_per_pop = 50  # Number of solutions in the population
 
     ga_instance = pygad.GA(
         num_generations=50,
@@ -108,21 +116,23 @@ if __name__ == "__main__":
         gene_space=[gene_space] * num_genes,
         num_genes=num_genes,
         random_seed=0,
-        parent_selection_type="rank",   # Selection strategy
+        on_generation=on_generation,
+        parent_selection_type="sss",   # Selection strategy
         crossover_type="single_point",  # Or "uniform", etc.
-        #mutation_type="random",         # Basic mutation
         initial_population=custom_initial_population(solution_per_pop, num_genes),  # Custom initial population
         mutation_type=custom_mutation,  # Custom mutation function
         keep_parents=-1,  # Keep the best parent for the next generation
+        keep_elitism=0,  # No elitism in this case
     )
 
-    # Running the GA to optimize the parameters of the function.
     ga_instance.run()
+
     ga_instance.plot_fitness()
 
     if True:
         # Getting the best solution and its fitness value.
-        solution, solution_fitness, solution_idx = ga_instance.best_solution()
+        solution, solution_fitness, solution_idx = ga_instance.best_solution(pop_fitness=ga_instance.last_generation_fitness)
         print("Best solution : ", solution)
         print("Best solution fitness : ", solution_fitness) 
         print("Best solution index : ", solution_idx)
+        
