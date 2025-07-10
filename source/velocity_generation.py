@@ -748,22 +748,28 @@ class VelocityGeneration(TrajectoryGeneration):
             else:
                 self.setpoints[cpu_id][i+1].set_shift(shift, direct = False)
 
-    def pre_computation_velocity(self, up_to_num_setpoint: int, parameters_in: dict = {}):
+    def pre_computation_velocity(self, up_to_num_setpoint: int, parameters_in: dict = {}, error_threshold: float = 5.0, step = 1.0):
         (result, error) = self.trajectory_generate(parameters_in, 0)
         if result < 0:
             raise Exception("Simulation failed, please check the parameters or trajectory.")
         
-        for i in range(1, up_to_num_setpoint):
-            is_valid = True
-            velocity = self.minimal_velocity
-            while is_valid:
-                velocity += 5.0
-                self.setpoints[0][i].set_basic_velocity(velocity)
-                (result, error) = self.trajectory_generate(parameters_in=parameters_in, cpu_id=0)
-                is_valid = error < 5.0
-            self.setpoints[0][i].set_basic_velocity(velocity - 5.0)
+        something_changed = True
+        while something_changed:
+            something_changed = False
+            for i in range(1, up_to_num_setpoint):
+                is_valid = True
+                while is_valid:
+                    velocity = self.setpoints[0][i].get_velocity() + step
+                    if velocity > 100.0:
+                        break
+                    self.setpoints[0][i].set_basic_velocity(velocity)
+                    (result, error) = self.trajectory_generate(parameters_in=parameters_in, cpu_id=0)
+                    is_valid = error < error_threshold and result < 1e7
+                    if is_valid:
+                        something_changed = True
+                    else:
+                        self.setpoints[0][i].set_basic_velocity(velocity - step)
         for i in range(1, self.num_cpus):
             self.setpoints[i] = self.setpoints[0].copy()
         
-
-
+    
