@@ -135,6 +135,8 @@ class VelocityGeneration(TrajectoryGeneration):
         self.simulation_results = [[] * self.num_cpus]
         self.laptime = [[] * self.num_cpus]
         self.rss = [[] * self.num_cpus]
+        self.overall_rss = []
+        self.overall_laptime = []
 
         del self.is_path_generated
         del self.is_trajectory_generated
@@ -604,7 +606,9 @@ class VelocityGeneration(TrajectoryGeneration):
             if os.path.exists(beacon_file):
                 with open(beacon_file, "r") as f:
                     value = float(f.readline().strip())
+                    self.overall_laptime.append(value)
                     error = float(f.readline().strip())
+                    self.overall_rss.append(error)
                     print(f"Simulation skipped, returning value from beacon file: {value, error}")
                     self.beacon_state[cpu_id].set_state(BeaconState.BEACON_EXTRACTED)
                     return (value, error)
@@ -656,6 +660,8 @@ class VelocityGeneration(TrajectoryGeneration):
                 f.write(str(returned_value[1]))
             self.beacon_state[cpu_id].set_state(BeaconState.BEACON_SAVED)
 
+        self.overall_laptime.append(returned_value[0])
+        self.overall_rss.append(returned_value[1])
         return returned_value
     
     def visualization(self, cpu_id: int = 0):
@@ -711,7 +717,7 @@ class VelocityGeneration(TrajectoryGeneration):
         if not self.state[cpu_id].at_least(TrajectoryState.SETPOINTS_GENERATED):
             raise Exception("Setpoints must be generated before applying mutation.")
         
-        velocity_range = 2.0 # 10 m/s
+        velocity_range = 30.0 # 10 m/s
         for i in range(int(len(solution)/2)):
             # even index: mutate position
             shift = (solution[i*2] - 0.5) * 2.0 * self.max_shift
@@ -772,4 +778,28 @@ class VelocityGeneration(TrajectoryGeneration):
         for i in range(1, self.num_cpus):
             self.setpoints[i] = self.setpoints[0].copy()
         
-    
+    def overall_plot(self, post_name: str = ''):
+
+        fig, axs = plt.subplots(1, 1, figsize=(12, 10), sharex=True)
+        result = [self.overall_laptime[0]]
+        for v in self.overall_laptime[1:]:
+            if v < result[-1]:
+                result.append(v)
+            else:
+                result.append(result[-1])
+        axs.plot(result, label='Lap Time', color='blue')
+        result2 = [self.overall_rss[0]]
+        for v in self.overall_rss[1:]:
+            if v < 1000.0:
+                result2.append(v)
+            else:
+                result2.append(result2[-1])
+        axs.plot(result2, label='RSS', color='orange')
+        axs.set_ylabel('Value')
+        axs.set_xlabel('Number of Simulations')
+        axs.set_title('Overall Performance')
+        axs.legend()
+        axs.grid(True)
+        plt.tight_layout()
+        filename = os.path.join("img", self.track_name + post_name + "_overall_performance.pdf")
+        plt.savefig(filename)
