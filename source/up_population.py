@@ -1,0 +1,43 @@
+#!/usr/bin/env python
+
+class Population:
+    def __init__(self,                
+                 population_size_in: int, 
+                 mating_pool_size_in: int, 
+                ):
+        """
+        Initializes the population and mating pool sizes for the class.
+        Args:
+            population_size_in (int): The total number of individuals in the population.
+            mating_pool_size_in (int): The number of individuals selected for the mating pool.
+        Returns:
+            None
+        Notes:
+            This constructor sets up the initial configuration for population-based algorithms, such as genetic algorithms or evolutionary strategies.
+        """
+        self.population_size = population_size_in
+        self.mating_pool_size = mating_pool_size_in
+
+    def crossover(self, parents: list):
+        """
+        Performs crossover between two parent individuals to produce offspring.
+        Args:
+            parents (list or array-like): A list or array containing two parent individuals.
+        Returns:
+            The offspring produced from the crossover.
+        Notes:
+            This method implements a specific crossover strategy, such as one-point or uniform crossover.
+        """
+        # Implement crossover logic here
+        raise NotImplementedError("Crossover method not implemented.")
+    
+    def initialize_population(self):
+        """
+        Initializes the population with random individuals.
+        Returns:
+            A list or array of randomly initialized individuals.
+        Notes:
+            This method should create a new population of individuals based on the defined size.
+        """
+        # Implement population initialization logic here
+        raise NotImplementedError("Population initialization method not implemented.")

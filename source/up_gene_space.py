@@ -1,0 +1,110 @@
+#!/usr/bin/env python
+
+import sys
+import numpy as np
+from scipy.interpolate import splprep, splev
+sys.path.append("source")
+from source.up_setpoint import SetPoint
+from abc import ABC, abstractmethod
+
+class Gene(ABC):
+    @abstractmethod
+    def mutate(self):
+        """
+        Mutates the current instance according to the specific mutation logic defined in subclasses.
+        This method should be overridden by subclasses to implement custom mutation behavior.
+        Raises:
+            NotImplementedError: If the method is not implemented in a subclass.
+        """
+        raise NotImplementedError("Subclasses must implement this method.")
+
+class GeneNucleus(Gene):
+    def __init__(self,                 
+                 probability_in: float, 
+                 standard_deviation_in: float, 
+                 max_value: float, 
+                 min_value: float = 0.0
+                 ):
+        """
+        Initializes the object with specified probability, standard deviation, and value range.
+        Args:
+            probability_in (float): Probability value, must be between 0 and 1.
+            standard_deviation_in (float): Standard deviation, must be non-negative.
+            max_value (float): Maximum value of the range.
+            min_value (float, optional): Minimum value of the range. Defaults to 0.0.
+        Returns:
+            None
+        Notes:
+            - Raises ValueError if probability_in is not in [0, 1].
+            - Raises ValueError if standard_deviation_in is negative.
+            - Raises ValueError if min_value is not less than max_value.
+        """
+        if probability_in < 0 or probability_in > 1:
+            raise ValueError("Probability must be between 0 and 1.")
+        if standard_deviation_in < 0:
+            raise ValueError("Standard deviation must be non-negative.")
+        if min_value >= max_value:
+            raise ValueError("Minimum value must be less than maximum value.")
+        
+        self.probability = probability_in
+        self.standard_deviation = standard_deviation_in
+        self.range = (min_value, max_value)
+
+    def mutate(self, value):
+        """
+        Converts the gene nucleus to a SetPoint object.
+        Returns:
+            SetPoint: A SetPoint object initialized with the gene's attributes.
+        """
+        if np.random.rand() < self.probability:
+            value = np.random.normal(
+                value,
+                self.standard_deviation
+            )
+            return np.clip(value, self.range[0], self.range[1])
+        else:
+            return value
+
+class GeneSpace(Gene):
+    def __init__(self, 
+                 velocity_nucleus: GeneNucleus,
+                 distance_nucleus: GeneNucleus,
+                 lateral_nucleus: GeneNucleus
+                 ):
+        """
+        Initializes the object with a list of GeneNucleus instances.
+        Args:
+            nucleus_list (list[GeneNucleus]): A list containing instances of GeneNucleus.
+        Returns:
+            None
+        Notes:
+            - Raises ValueError if the nucleus_list is empty.
+            - Raises TypeError if any element in nucleus_list is not an instance of GeneNucleus.
+        """
+        self.velocity_nucleus = velocity_nucleus
+        self.distance_nucleus = distance_nucleus
+        self.lateral_nucleus = lateral_nucleus
+
+    def mutate(self, setpoint: SetPoint):
+        """
+        Mutates the given SetPoint by applying Gaussian noise to its attributes.
+
+        This method generates a new SetPoint instance by mutating the velocity, distance from start,
+        and lateral distance attributes of the input setpoint using their respective nucleus mutators.
+
+        Args:
+            setpoint (SetPoint): The original SetPoint object to be mutated.
+
+        Returns:
+            SetPoint: A new SetPoint object with mutated velocity, distance from start, and lateral distance.
+
+        Notes:
+            - The mutation is performed by the corresponding nucleus objects for each attribute.
+            - The original setpoint is not modified; a new instance is returned.
+            - The specifics of the mutation (e.g., standard deviation of Gaussian noise) depend on the implementation of the nucleus mutators.
+        """
+        # Mutate the setpoint by adding Gaussian noise to its attributes
+        new_velocity = self.velocity_nucleus.mutate(setpoint.velocity)
+        new_distance = self.distance_nucleus.mutate(setpoint.distance_from_start)
+        new_lateral  = self.lateral_nucleus.mutate(setpoint.lateral_distance)
+        return SetPoint(new_velocity, new_distance, new_lateral)
