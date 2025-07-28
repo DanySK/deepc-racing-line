@@ -1,8 +1,13 @@
 #!/usr/bin/env python
 
 import os
+import sys
 import csv
 import numpy as np
+from shapely.geometry import Point, Polygon
+
+sys.path.append("source")
+from source.up_control_algorithm import RunResult
 
 class Track:
     def __init__(self, track_name_in):
@@ -78,5 +83,32 @@ class Track:
         inner_boundary = centerline - (normals * right_widths[:, np.newaxis])
 
         return inner_boundary, outer_boundary
+    
+    def check_track_boundaries(self, result: RunResult) -> bool:
+        """
+        Checks whether all points in the given trajectory are within the track boundaries.
+        This method verifies that each point in the provided trajectory lies between the inner and outer track boundaries.
+        A point is considered valid if it is inside the outer boundary and outside the inner boundary.
+        Args:
+            result (RunResult): An object containing the actual trajectory as a sequence of points (with x and y attributes).
+        Returns:
+            bool: True if all points are within the track boundaries, False otherwise.
+        Notes:
+            - The method assumes that `self.boundary_outer` and `self.boundary_inner` are sequences of coordinates
+              that define the outer and inner boundaries of the track, respectively.
+            - The method uses the `Polygon` and `Point` classes from the `shapely.geometry` module.
+            - If any point is either outside both boundaries or inside both boundaries, the function returns False.
+        """        
+        if not result.success:
+            return False
+        outer_poly = Polygon(self.boundary_outer)
+        inner_poly = Polygon(self.boundary_inner)
+        for each in result.actual_trajectory:
+            point = Point(each.x, each.y)
+            outer_res = outer_poly.contains(point)
+            inner_res = inner_poly.contains(point)
+            if (inner_res and outer_res) or ((not inner_res) and (not outer_res)):
+                return False
+        return True
 
     

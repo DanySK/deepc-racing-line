@@ -23,7 +23,7 @@ class GeneNucleus(Gene):
                  probability_in: float, 
                  standard_deviation_in: float, 
                  max_value: float, 
-                 min_value: float = 0.0
+                 min_value: float = 0.0,
                  ):
         """
         Initializes the object with specified probability, standard deviation, and value range.
@@ -49,15 +49,16 @@ class GeneNucleus(Gene):
         self.probability = probability_in
         self.standard_deviation = standard_deviation_in
         self.range = (min_value, max_value)
+        
 
-    def mutate(self, value):
+    def mutate(self, value, rng: np.random.Generator = np.random.default_rng()):
         """
         Converts the gene nucleus to a SetPoint object.
         Returns:
             SetPoint: A SetPoint object initialized with the gene's attributes.
         """
-        if np.random.rand() < self.probability:
-            value = np.random.normal(
+        if rng.random() < self.probability:
+            value = rng.normal(
                 value,
                 self.standard_deviation
             )
@@ -85,7 +86,7 @@ class GeneSpace(Gene):
         self.distance_nucleus = distance_nucleus
         self.lateral_nucleus = lateral_nucleus
 
-    def mutate(self, setpoint: SetPoint):
+    def mutate(self, setpoint: SetPoint, rng: np.random.Generator = np.random.default_rng()) -> SetPoint:
         """
         Mutates the given SetPoint by applying Gaussian noise to its attributes.
 
@@ -104,7 +105,7 @@ class GeneSpace(Gene):
             - The specifics of the mutation (e.g., standard deviation of Gaussian noise) depend on the implementation of the nucleus mutators.
         """
         # Mutate the setpoint by adding Gaussian noise to its attributes
-        new_velocity = self.velocity_nucleus.mutate(setpoint.velocity)
-        new_distance = self.distance_nucleus.mutate(setpoint.distance_from_start)
-        new_lateral  = self.lateral_nucleus.mutate(setpoint.lateral_distance)
+        new_velocity = self.velocity_nucleus.mutate(setpoint.velocity, rng)
+        new_distance = self.distance_nucleus.mutate(setpoint.distance_from_start, rng)
+        new_lateral  = self.lateral_nucleus.mutate(setpoint.lateral_distance, rng)
         return SetPoint(new_velocity, new_distance, new_lateral)

@@ -1,7 +1,9 @@
 #!/usr/bin/env python
 
+from __future__ import annotations
 import numpy as np
 from scipy.interpolate import interp1d
+
 
 class SetPoint:
     def __init__(self, distance_from_start_in, lateral_distance_in, velocity_in):
@@ -69,3 +71,11 @@ class SetPoint:
         directional_subpoint = shifted_position + direction * minimal_shift
 
         return shifted_position, directional_subpoint
+    
+    def collapse(self, other: SetPoint) -> SetPoint:
+        
+        new_distance = (self.distance_from_start + other.distance_from_start) / 2
+        new_lateral = (self.lateral_distance + other.lateral_distance) / 2
+        new_velocity = (self.velocity + other.velocity) / 2
+
+        return SetPoint(new_distance, new_lateral, new_velocity)

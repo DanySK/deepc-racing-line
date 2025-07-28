@@ -1,6 +1,11 @@
 #!/usr/bin/env python
 
+import sys
 import numpy as np
+sys.path.append("DeePC/source")
+sys.path.append("source")
+import DeePC.source.deepc_tracking as deepc_tracking
+
 
 
 class RunResult:
@@ -96,18 +101,43 @@ class RunResult:
         return speed_errors
 
 class ControlAlgorithm:
-    def __init__(self, algorithm_type):
-        self.algorithm_type = algorithm_type
-
-    def run_on_trajectory(self, trajectory: np.ndarray) -> RunResult:
+    def __init__(self, parameters_in: dict = {}):
         """
-        Runs the control algorithm on the provided trajectory.
+        Initializes the control algorithm with the provided parameters.
         Args:
-            trajectory (np.ndarray): The trajectory to run the control algorithm on.
+            parameters_in (dict): A dictionary containing parameters for the control algorithm.
         Returns:
-            RunResult: An instance of RunResult containing the success status, actual trajectory, and lap time.
+            None
         Notes:
+            - The parameters should include keys like 'max_tracking_error', 'N', 'lambda_g', and 'prediction_horizon'.
             - The method should be implemented in subclasses to define specific control logic.
             - Raises NotImplementedError if called directly on ControlAlgorithm.
         """
-        raise NotImplementedError("This method should be implemented in subclasses.")
+        self.parameters = parameters_in
+        
+
+    def run_on_trajectory(self, trajectory_name: str) -> RunResult:
+        N = 500
+        parameters = {
+            "Q": [1, 1, 1, 100],
+            "R": [0.0, 0.0],
+            "prediction_horizon": 16,
+            "algorithm": "deepc",
+            "save_folder": "results",
+            "lambda_g": 10.0 * float(N) / 100.0,
+            "lambda_y": [2e2] * 4,
+            "N": N,
+            "max_tracking_error": 50.0,
+            "pacejka_D": 1.6,
+            "track": trajectory_name,
+            "track_upper_bound": 100.0,
+        }
+        parameters.update(self.parameters)
+        obj = deepc_tracking.DEEPC_Tracking(parameters)
+        simulation_results = obj.trajectory_tracking()
+        self.run_result = RunResult(
+            success_in=obj.state.is_error(),
+            actual_trajectory_in=simulation_results,
+            lap_time_in=None  # TODO: Calculate lap time
+        )
+        
