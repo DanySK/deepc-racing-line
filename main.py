@@ -101,7 +101,10 @@ if __name__ == "__main__":
     [element.pop(7) for element in obj.setpoints]
     [element[6].set_distance_from_start(625.0) for element in obj.setpoints]
     obj.setpoints = [element[:9] for element in obj.setpoints]
-    obj.pre_computation_velocity(9, parameters_in)
+    obj.pre_computation_velocity(9, parameters_in, 9, 10)
+    obj.pre_computation_velocity(9, parameters_in, 9, 5)
+    obj.pre_computation_velocity(9, parameters_in, 9, 1)
+
     # Creating an instance of the GA class inside the ga module. 
     # Some parameters are initialized within the constructor.
     gene_space = {'low': 0.0, 'high': 1.0}  # Range for each gene
@@ -109,7 +112,7 @@ if __name__ == "__main__":
     solution_per_pop = 50  # Number of solutions in the population
 
     ga_instance = pygad.GA(
-        num_generations=50,
+        num_generations=70,
         sol_per_pop=solution_per_pop, 
         num_parents_mating=solution_per_pop // 2,  # Number of parents to mate
         fitness_func=fitness_func,        
@@ -126,13 +129,22 @@ if __name__ == "__main__":
     )
 
     ga_instance.run()
-
     ga_instance.plot_fitness()
 
-    if True:
-        # Getting the best solution and its fitness value.
-        solution, solution_fitness, solution_idx = ga_instance.best_solution(pop_fitness=ga_instance.last_generation_fitness)
-        print("Best solution : ", solution)
-        print("Best solution fitness : ", solution_fitness) 
-        print("Best solution index : ", solution_idx)
+    # Getting the best solution and its fitness value.
+    solution, solution_fitness, solution_idx = ga_instance.best_solution(pop_fitness=ga_instance.last_generation_fitness)
+    print("Best solution : ", solution)
+    print("Best solution fitness : ", solution_fitness) 
+    print("Best solution index : ", solution_idx)
+
+
+    obj.mutatuion_path(solution, 0)
+
+    obj.pre_computation_velocity(9, parameters_in, 50, 10)
+    obj.pre_computation_velocity(9, parameters_in, 50, 5)
+    obj.pre_computation_velocity(9, parameters_in, 50, 1)
+
+    obj.overall_plot()
+
+    obj.telemetry_generation(parameters_in)
         
