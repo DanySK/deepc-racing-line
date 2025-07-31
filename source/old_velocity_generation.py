@@ -15,8 +15,8 @@ import base64
 import hashlib
 import DeePC.source.deepc_tracking as deepc_tracking
 import DeePC.source.graph as graph
-import source.velocity_setpoint as vsp
-from source.trajectory_generation import TrajectoryGeneration
+import source.old_velocity_setpoint as vsp
+from source.old_trajectory_generation import TrajectoryGeneration
 
 class BeaconState:
     NONE = "None"

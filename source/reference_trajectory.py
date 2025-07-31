@@ -8,12 +8,13 @@ import csv
 import numpy as np
 from scipy.interpolate import splprep, splev
 sys.path.append("source")
-from source.up_track import Track
-from source.up_setpoint import SetPoint
+from source.track import Track
+from source.setpoint import SetPoint
 import matplotlib.pyplot as plt
+from optimization import Optimization
 
 class ReferenceTrajectory:
-    def __init__(self, track_in: Track):
+    def __init__(self, track_in: Track, setpoints_in: list[SetPoint]):
         """
         Initializes the object with a given track.
         Args:
@@ -24,7 +25,9 @@ class ReferenceTrajectory:
             The provided track_in is stored as an instance variable for later use.
         """        
         self.track = track_in
-
+        self.setpoints = self._collapse(sorted(setpoints_in, key=lambda sp: sp.distance_from_start))
+        self.optimization = Optimization.singleton
+        
     def _resample_path_velocity_segment(self, segment: np.ndarray, velocity: float, previous_velocity: float, last_point: np.ndarray, frequency: float) -> np.ndarray:
         """
         Resample a given path segment to match a specified duration and initial velocity.
@@ -84,7 +87,7 @@ class ReferenceTrajectory:
         
         return np.array(resampled)
 
-    def get_reference_points(self, setpoints: list[SetPoint], frequency: float = 100.0) -> np.ndarray:
+    def to_reference_points(self, frequency: float = 100.0) -> np.ndarray:
         """
         Generates a smooth reference trajectory based on a list of setpoints for a given track.
         The method sorts the provided setpoints by their distance from the start, interpolates a smooth path
@@ -111,8 +114,6 @@ class ReferenceTrajectory:
             - The `frequency` argument controls the temporal resolution of the generated trajectory.
         """
         
-        sorted_setpoints = sorted(setpoints, key=lambda sp: sp.distance_from_start)
-
         ######
         # Step 1: Generate path
         ######
@@ -121,7 +122,7 @@ class ReferenceTrajectory:
         spline_setpoint_x = []
         spline_setpoint_y = []
 
-        for each in sorted_setpoints:
+        for each in self.setpoints:
             point, subpoint = each.get_position(self.track.centerline)
 
             spline_setpoint_x.append(point[0])
@@ -140,15 +141,15 @@ class ReferenceTrajectory:
 
         # Match setpoints to closest indices on the path
         matched_indices = []
-        for each in sorted_setpoints:
+        for each in self.setpoints:
             point, subpoint = each.get_position(self.track.centerline)
             distances = np.linalg.norm(path.T - point, axis=1)
             matched_index = np.argmin(distances)
             matched_indices.append(matched_index)
 
         result = []  # Start with the first setpoint position
-        last_point = sorted_setpoints[0].get_position(self.track.centerline)
-        previous_velocity = sorted_setpoints[0].velocity
+        last_point = self.setpoints[0].get_position(self.track.centerline)
+        previous_velocity = self.setpoints[0].velocity
 
         for i in range(len(matched_indices) - 1):
             idx_start = int(matched_indices[i])
@@ -156,7 +157,7 @@ class ReferenceTrajectory:
 
             segment = path.T[idx_start:idx_end+1]
 
-            velocity = sorted_setpoints[i+1].velocity
+            velocity = self.setpoints[i+1].velocity
 
             resampled_segment = self._resample_path_velocity_segment(segment, velocity, previous_velocity, last_point, frequency)
             previous_velocity = velocity  # Update previous velocity for the next segment
@@ -289,3 +290,25 @@ class ReferenceTrajectory:
         ax.set_title('Reference Trajectory Plot')
         ax.legend()
         plt.show()
+
+    def _collapse(self, setpoints: list[SetPoint]):
+        setpoints_in = setpoints.copy()
+        setpoints_out = []
+        changed = True
+        while changed:
+            changed = False
+            for i in range(len(setpoints_in)):
+                if i == 0:
+                    setpoints_out.append(setpoints_in[0])
+                    continue
+                # Check the distance to collapse
+                if setpoints_in[i].distance_from_start - setpoints_in[i-1].distance_from_start < self.optimization.distance_to_collapse:
+                    if i > 1:
+                        new_setpoint = setpoints_in[i-1].collapse(setpoints_in[i])
+                        setpoints_out.append(new_setpoint)
+                        changed = True
+                else:
+                    setpoints_out.append(setpoints_in[i])
+            setpoints_in = setpoints_out.copy()
+            setpoints_out.clear()
+        return setpoints_in

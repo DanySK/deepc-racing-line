@@ -7,7 +7,7 @@ import numpy as np
 from shapely.geometry import Point, Polygon
 
 sys.path.append("source")
-from source.up_control_algorithm import RunResult
+from source.control_algorithm import RunResult
 
 class Track:
     def __init__(self, track_name_in):

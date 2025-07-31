@@ -15,7 +15,7 @@ import base64
 import hashlib
 import DeePC.source.deepc_tracking as deepc_tracking
 import DeePC.source.graph as graph
-import source.universal_setpoint as usp
+import source.old_universal_setpoint as usp
 import copy
 
 class TrajectoryGeneration:

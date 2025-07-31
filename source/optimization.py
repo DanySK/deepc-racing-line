@@ -4,9 +4,11 @@ import sys
 import numpy as np
 from scipy.interpolate import splprep, splev
 sys.path.append("source")
-from source.up_setpoint import SetPoint
-from source.up_gene_space import GeneSpace
-from source.up_population import Population
+from source.setpoint import SetPoint
+from source.gene_space import GeneSpace
+from source.population import Population
+
+singleton = None
 
 class Optimization:
     def __init__(self,                 
@@ -35,25 +37,3 @@ class Optimization:
         self.section_length = section_length_in
         self.population = population_in
         self.gene_space = gene_space_in
-
-    def collapse(self, setpoints: list[SetPoint]):
-        setpoints_in = setpoints.copy()
-        setpoints_out = []
-        changed = True
-        while changed:
-            changed = False
-            for i in range(len(setpoints_in)):
-                if i == 0:
-                    setpoints_out.append(setpoints_in[0])
-                    continue
-                # Check the distance to collapse
-                if setpoints_in[i].distance_from_start - setpoints_in[i-1].distance_from_start < self.distance_to_collapse:
-                    if i > 1:
-                        new_setpoint = setpoints_in[i-1].collapse(setpoints_in[i])
-                        setpoints_out.append(new_setpoint)
-                        changed = True
-                else:
-                    setpoints_out.append(setpoints_in[i])
-            setpoints_in = setpoints_out.copy()
-            setpoints_out.clear()
-        return setpoints_in

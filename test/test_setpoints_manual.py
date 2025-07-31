@@ -8,7 +8,7 @@ source_root = os.path.join(project_root, "source")
 if source_root not in sys.path:
     sys.path.insert(0, source_root)
 
-from source.velocity_setpoint import Velocity_SetPoint
+from source.old_velocity_setpoint import Velocity_SetPoint
 import numpy as np
 
 radius = 50.0

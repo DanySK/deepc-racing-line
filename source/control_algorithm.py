@@ -117,11 +117,11 @@ class ControlAlgorithm:
         
 
     def run_on_trajectory(self, trajectory_name: str) -> RunResult:
-        N = 500
+        N = 100
         parameters = {
             "Q": [1, 1, 1, 100],
             "R": [0.0, 0.0],
-            "prediction_horizon": 16,
+            "prediction_horizon": 8,
             "algorithm": "deepc",
             "save_folder": "results",
             "lambda_g": 10.0 * float(N) / 100.0,
@@ -135,9 +135,10 @@ class ControlAlgorithm:
         parameters.update(self.parameters)
         obj = deepc_tracking.DEEPC_Tracking(parameters)
         simulation_results = obj.trajectory_tracking()
-        self.run_result = RunResult(
+        run_result = RunResult(
             success_in=obj.state.is_error(),
             actual_trajectory_in=simulation_results,
             lap_time_in=None  # TODO: Calculate lap time
         )
+        return run_result
         

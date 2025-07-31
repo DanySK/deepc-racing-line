@@ -3,7 +3,7 @@
 import sys
 sys.path.append("DeePC/source")
 sys.path.append("source")
-from source.velocity_generation import VelocityGeneration
+from source.old_velocity_generation import VelocityGeneration
 import numpy as np
 import matplotlib.pyplot as plt
 

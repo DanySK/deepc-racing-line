@@ -4,10 +4,10 @@ import sys
 import numpy as np
 from scipy.interpolate import splprep, splev
 sys.path.append("source")
-from source.up_setpoint import SetPoint
+from source.setpoint import SetPoint
 from abc import ABC, abstractmethod
 
-class Gene(ABC):
+class AbstractGeneSpace(ABC):
     @abstractmethod
     def mutate(self):
         """
@@ -18,13 +18,14 @@ class Gene(ABC):
         """
         raise NotImplementedError("Subclasses must implement this method.")
 
-class GeneNucleus(Gene):
-    def __init__(self,                 
-                 probability_in: float, 
-                 standard_deviation_in: float, 
-                 max_value: float, 
-                 min_value: float = 0.0,
-                 ):
+class NucleotideSpace(AbstractGeneSpace):
+    def __init__(
+            self,                 
+            probability_in: float, 
+            standard_deviation_in: float, 
+            max_value: float, 
+            min_value: float = 0.0,
+        ) -> None:
         """
         Initializes the object with specified probability, standard deviation, and value range.
         Args:
@@ -66,12 +67,12 @@ class GeneNucleus(Gene):
         else:
             return value
 
-class GeneSpace(Gene):
+class GeneSpace(AbstractGeneSpace):
     def __init__(self, 
-                 velocity_nucleus: GeneNucleus,
-                 distance_nucleus: GeneNucleus,
-                 lateral_nucleus: GeneNucleus
-                 ):
+            velocity_nucleus: NucleotideSpace,
+            distance_nucleus: NucleotideSpace,
+            lateral_nucleus: NucleotideSpace
+        ):
         """
         Initializes the object with a list of GeneNucleus instances.
         Args:
@@ -107,5 +108,5 @@ class GeneSpace(Gene):
         # Mutate the setpoint by adding Gaussian noise to its attributes
         new_velocity = self.velocity_nucleus.mutate(setpoint.velocity, rng)
         new_distance = self.distance_nucleus.mutate(setpoint.distance_from_start, rng)
-        new_lateral  = self.lateral_nucleus.mutate(setpoint.lateral_distance, rng)
+        new_lateral = self.lateral_nucleus.mutate(setpoint.lateral_distance, rng)
         return SetPoint(new_velocity, new_distance, new_lateral)

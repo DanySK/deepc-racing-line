@@ -12,7 +12,7 @@ source_root = os.path.join(project_root, "source")
 if source_root not in sys.path:
     sys.path.insert(0, source_root)
 
-from source.trajectory_generation import TrajectoryGeneration
+from source.old_trajectory_generation import TrajectoryGeneration
 import numpy as np
 import os
 
