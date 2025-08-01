@@ -8,6 +8,7 @@ from shapely.geometry import Point, Polygon
 
 sys.path.append("source")
 from source.control_algorithm import RunResult
+from source.setpoint import SetPoint
 
 class Track:
     def __init__(self, track_name_in):
@@ -110,5 +111,89 @@ class Track:
             if (inner_res and outer_res) or ((not inner_res) and (not outer_res)):
                 return False
         return True
+    
+    def _curvature_of_centerline(self, centerline):
+        """
+        Computes the curvature at each point along a given centerline.
+        This function calculates the heading angles between consecutive points on the centerline,
+        then computes the curvature as the change in heading angle divided by the segment length.
+        The curvature at the start and end points is set to zero.
+        Args:
+            centerline (list of tuple or list): A sequence of (x, y) coordinates representing the centerline.
+        Returns:
+            list of float: A list of curvature values for each point along the centerline.
+        """
+        
+        # Compute heading angles
+        headings = []
+        curvatures = []
+        curvatures.append(0)
+        for i in range(1, len(centerline)):
+            dx = centerline[i][0] - centerline[i - 1][0]
+            dy = centerline[i][1] - centerline[i - 1][1]
+            heading = np.arctan2(dy, dx)
+            headings.append(heading)
+
+        for i in range(1, len(headings)):
+            delta_heading = headings[i] - headings[i - 1]
+            segment_length = np.sqrt((centerline[i][0] - centerline[i - 1][0])**2 + 
+                          (centerline[i][1] - centerline[i - 1][1])**2)
+            if delta_heading > 2 * 0.9 * np.pi:
+                delta_heading -= 2 * np.pi
+            if delta_heading < -2 * 0.9 * np.pi:
+                delta_heading += 2 * np.pi
+            curvature = delta_heading / segment_length if segment_length != 0 else 0            
+            curvatures.append(curvature)
+        curvatures.append(0)
+
+        return curvatures
+
+    def get_initial_setpoints(
+            self, 
+            minimal_velocity: float,
+            curvature_threshold: float,
+            minimal_straight_length: float,
+            number_of_setpoints_per_turn: int,
+            max_orthogonal_shift: float
+        ) -> list[SetPoint]:
+        ctr = self.centerline
+        curvature = self._curvature_of_centerline(ctr)
+        distances = np.cumsum(np.linalg.norm(np.diff(ctr, axis=0), axis=1))
+
+        setpoints = []
+
+        turn_series = []
+        straight_series = []
+
+        for idx in range(len(curvature)):
+
+            if idx == 0:
+                # First point
+                first = SetPoint(0.0, 0.0, minimal_velocity)  # Start point
+                setpoints.append(first)
+                continue
+
+            if (curvature[idx] > curvature_threshold or curvature[idx] < -curvature_threshold) and curvature[idx - 1] * curvature[idx] > 0:
+                turn_series.append(idx)
+                straight_length_m = distances[straight_series[-1]] - distances[straight_series[0]] if straight_series else 0
+                if straight_length_m > minimal_straight_length:
+                    for j in range(number_of_setpoints_per_turn):
+                        position = distances[straight_series[0]] + j * (straight_length_m / (number_of_setpoints_per_turn - 1))
+                        setpoint = SetPoint(position, 0.0, minimal_velocity)
+                        setpoints.append(setpoint)
+                straight_series.clear()
+            else:
+                if len(turn_series) > 1:
+                    turn_length_m = distances[turn_series[-1]] - distances[turn_series[0]]
+                    for j in range(number_of_setpoints_per_turn):
+                        position = distances[turn_series[0]] + j * (turn_length_m / (number_of_setpoints_per_turn - 1))
+                        setpoint = SetPoint(position, 0.0, minimal_velocity)
+                        setpoints.append(setpoint)
+                turn_series.clear()
+                straight_series.append(idx)
+        
+        finish_point = SetPoint(distances[-1], 0.0, minimal_velocity)
+        setpoints.append(finish_point)
+        return setpoints
 
     

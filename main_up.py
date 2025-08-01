@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 
 import source.reference_trajectory as reference_trajectory
-import source.track as track
+import source.racetrack as racetrack
 import source.setpoint as setpoint
 import source.control_algorithm as control_algorithm  
 import source.gene_space as gene_space
@@ -30,7 +30,7 @@ if __name__ == "__main__":
 
     track_name = "Silverstone"  # Example track name
 
-    track = track.Track(track_name)
+    racetrack = racetrack.Track(track_name)
 
     velocity_nucleus = gene_space.NucleotideSpace(
         probability_in=0.5, 
@@ -41,14 +41,14 @@ if __name__ == "__main__":
     distance_nucleus = gene_space.NucleotideSpace(
         probability_in=0.5, 
         standard_deviation_in=0.1, 
-        max_value=track.track_length,
+        max_value=racetrack.track_length,
     )
 
     lateral_nucleus = gene_space.NucleotideSpace(
         probability_in=0.5, 
         standard_deviation_in=0.1, 
-        max_value=track.max_lateral_distance, 
-        min_value=-track.max_lateral_distance
+        max_value=racetrack.max_lateral_distance, 
+        min_value=-racetrack.max_lateral_distance
     )
 
     gene_space = gene_space.GeneSpace(
@@ -57,9 +57,7 @@ if __name__ == "__main__":
         lateral_nucleus=lateral_nucleus
     )
 
-    reference_trajectory = reference_trajectory.ReferenceTrajectory(track)
-
-    setpoints = reference_trajectory.get_initial_setpoints(
+    setpoints = racetrack.get_initial_setpoints(
         minimal_velocity=10.0,
         curvature_threshold=0.01,
         minimal_straight_length=10.0,
@@ -75,9 +73,13 @@ if __name__ == "__main__":
         gene_space_in=gene_space
     )
 
-    #setpoints_collapsed = up_optimization_instance.collapse(setpoints)
+    import source.optimization as optimization
 
-    reference_points = reference_trajectory.to_reference_points(setpoints, 100)
-    file_name = reference_trajectory.save_reference_points(reference_points, track_name, "results")
+    optimization.singleton = up_optimization_instance
+
+    reference_trajectory = reference_trajectory.ReferenceTrajectory(racetrack, setpoints)
+
+    reference_points = reference_trajectory.to_reference_points(100)
+    file_name = reference_trajectory.to_file(reference_points, track_name, "results")
     control_algorithm = control_algorithm.ControlAlgorithm()
     run_result = control_algorithm.run_on_trajectory(file_name)

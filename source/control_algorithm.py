@@ -6,8 +6,6 @@ sys.path.append("DeePC/source")
 sys.path.append("source")
 import DeePC.source.deepc_tracking as deepc_tracking
 
-
-
 class RunResult:
     def __init__(self,                
                  success_in: bool, 
