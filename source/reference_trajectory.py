@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 
+from __future__ import annotations
+
 import sys
 import os
 import base64
@@ -12,6 +14,7 @@ from source.racetrack import Track
 from source.setpoint import SetPoint
 import matplotlib.pyplot as plt
 import source.optimization as Optimization
+
 
 class ReferenceTrajectory:
     def __init__(self, track_in: Track, setpoints_in: list[SetPoint]):
@@ -128,8 +131,8 @@ class ReferenceTrajectory:
 
             spline_setpoint_x.append(point[0])
             spline_setpoint_y.append(point[1])
-            spline_setpoint_x.append(subpoint[0])
-            spline_setpoint_y.append(subpoint[1])
+            #spline_setpoint_x.append(subpoint[0])
+            #spline_setpoint_y.append(subpoint[1])
 
         tck, u = splprep([spline_setpoint_x, spline_setpoint_y], s=0)
         u_fine = np.linspace(0, 1, number_of_points_for_path)
@@ -206,6 +209,7 @@ class ReferenceTrajectory:
         ax.set_ylabel('Y Coordinate')
         ax.set_title('Reference Trajectory Plot')
         ax.legend()
+        ax.set_aspect('equal', adjustable='box')
         plt.show()
 
     def _collapse(self, setpoints: list[SetPoint]):
@@ -229,3 +233,10 @@ class ReferenceTrajectory:
             setpoints_in = setpoints_out.copy()
             setpoints_out.clear()
         return setpoints_in
+
+    def mutation(self) -> ReferenceTrajectory:
+        mutated_setpoints = []
+        for each in self.setpoints:
+            mutant_setpoint = self.optimization.gene_space.mutate(each)
+            mutated_setpoints.append(mutant_setpoint)
+        return ReferenceTrajectory(self.track, mutated_setpoints)

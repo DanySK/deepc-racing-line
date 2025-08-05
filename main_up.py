@@ -10,12 +10,18 @@ import source.optimization as optimization
 import numpy as np
 
 def fitness_func(ga_instance, solution, solution_idx):
-    raise NotImplementedError("This function is not implemented in this context.")
+    global racetrack
+    reference_trajectory = reference_trajectory.ReferenceTrajectory(
+        track_in=racetrack.Track(ga_instance.track_name),
+        setpoints_in=solution
+    )
+    reference_points = reference_trajectory.to_reference_points(100)
+    file_name = reference_trajectory.to_file(reference_points, track_name, "results")
+    run_result = control_algorithm.run_on_trajectory(file_name)
+    raise Warning("Check if trajectory is on the track!")
+    return run_result.lap_time
 
 def custom_initial_population(pop_size, num_genes):    
-    raise NotImplementedError("This function is not implemented in this context.")
-
-def restore_initial_population(pop_size, individual):
     raise NotImplementedError("This function is not implemented in this context.")
 
 def custom_mutation(offspring, ga_instance):
@@ -57,10 +63,10 @@ if __name__ == "__main__":
         lateral_nucleus=lateral_nucleus
     )
 
-    setpoints = racetrack.get_initial_setpoints(
+    setpoints = racetrack.to_initial_setpoints(
         minimal_velocity=10.0,
-        curvature_threshold=0.01,
-        minimal_straight_length=10.0,
+        curvature_threshold=0.001,
+        minimal_straight_length=50.0,
         number_of_setpoints_per_turn=10,
         max_orthogonal_shift=5.0
     )
@@ -80,6 +86,9 @@ if __name__ == "__main__":
     reference_trajectory = reference_trajectory.ReferenceTrajectory(racetrack, setpoints)
 
     reference_points = reference_trajectory.to_reference_points(100)
+    reference_trajectory.plot_reference_trajectory(reference_points)
+    exit()
     file_name = reference_trajectory.to_file(reference_points, track_name, "results")
     control_algorithm = control_algorithm.ControlAlgorithm()
     run_result = control_algorithm.run_on_trajectory(file_name)
+    print(run_result)

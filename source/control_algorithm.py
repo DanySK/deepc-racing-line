@@ -97,6 +97,9 @@ class RunResult:
         
         speed_errors = actual_speeds - reference_speeds
         return speed_errors
+    
+    def __str__(self):
+        return f"RunResult(success={self.success}, lap_time={self.lap_time})"
 
 class ControlAlgorithm:
     def __init__(self, parameters_in: dict = {}):
@@ -134,9 +137,9 @@ class ControlAlgorithm:
         obj = deepc_tracking.DEEPC_Tracking(parameters)
         simulation_results = obj.trajectory_tracking()
         run_result = RunResult(
-            success_in=obj.state.is_error(),
+            success_in=not obj.state.is_error(),
             actual_trajectory_in=simulation_results,
-            lap_time_in=None  # TODO: Calculate lap time
+            lap_time_in=len(simulation_results) / 100.0  # Assuming 100 Hz frequency for lap time calculation
         )
         return run_result
         

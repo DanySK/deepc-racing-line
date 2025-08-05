@@ -148,7 +148,7 @@ class Track:
 
         return curvatures
 
-    def get_initial_setpoints(
+    def to_initial_setpoints(
             self, 
             minimal_velocity: float,
             curvature_threshold: float,
@@ -174,20 +174,27 @@ class Track:
                 continue
 
             if (curvature[idx] > curvature_threshold or curvature[idx] < -curvature_threshold) and curvature[idx - 1] * curvature[idx] > 0:
+                # If we are in a turn
                 turn_series.append(idx)
                 straight_length_m = distances[straight_series[-1]] - distances[straight_series[0]] if straight_series else 0
                 if straight_length_m > minimal_straight_length:
+                    # If we have a straight segment
                     for j in range(number_of_setpoints_per_turn):
                         position = distances[straight_series[0]] + j * (straight_length_m / (number_of_setpoints_per_turn - 1))
                         setpoint = SetPoint(position, 0.0, minimal_velocity)
                         setpoints.append(setpoint)
                 straight_series.clear()
             else:
+                # If we are in a straight segment
                 if len(turn_series) > 1:
+                    # If we have a turn segment
                     turn_length_m = distances[turn_series[-1]] - distances[turn_series[0]]
                     for j in range(number_of_setpoints_per_turn):
                         position = distances[turn_series[0]] + j * (turn_length_m / (number_of_setpoints_per_turn - 1))
-                        setpoint = SetPoint(position, 0.0, minimal_velocity)
+                        # Compute longitude (orthogonal shift) linearly from -max_orthogonal_shift to max_orthogonal_shift
+                        turn_direction = 1 if curvature[turn_series[0]] > 0 else -1
+                        longitude = turn_direction * max_orthogonal_shift - 2 * turn_direction * max_orthogonal_shift * j / (number_of_setpoints_per_turn - 1)
+                        setpoint = SetPoint(position, longitude, minimal_velocity)
                         setpoints.append(setpoint)
                 turn_series.clear()
                 straight_series.append(idx)

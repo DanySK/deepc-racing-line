@@ -1,5 +1,10 @@
 #!/usr/bin/env python
 
+import sys
+import numpy as np
+sys.path.append("source")
+from source.setpoint import SetPoint
+
 class Population:
     def __init__(self,                
                  population_size_in: int, 
@@ -31,13 +36,16 @@ class Population:
         # Implement crossover logic here
         raise NotImplementedError("Crossover method not implemented.")
     
-    def initialize_population(self):
+    def initialize_population(self, setpoints: list[SetPoint]):
         """
-        Initializes the population with random individuals.
+        Initializes the population as a list of lists, each containing the provided setpoints.
+        Args:
+            setpoints (list[SetPoint]): The setpoints to be repeated for each individual.
         Returns:
-            A list or array of randomly initialized individuals.
-        Notes:
-            This method should create a new population of individuals based on the defined size.
+            list: A list of individuals, each represented as a list of setpoints.
         """
-        # Implement population initialization logic here
-        raise NotImplementedError("Population initialization method not implemented.")
+        individual = []
+        for sp in setpoints:
+            individual += sp.as_array()
+        population = [individual.copy() for _ in range(self.population_size)]
+        return population

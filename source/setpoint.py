@@ -79,3 +79,11 @@ class SetPoint:
         new_velocity = (self.velocity + other.velocity) / 2
 
         return SetPoint(new_distance, new_lateral, new_velocity)
+    
+    def as_array(self) -> np.ndarray:
+        """
+        Returns a numpy array representation of the SetPoint object.
+        Returns:
+            np.ndarray: Array of [distance_from_start, lateral_distance, velocity].
+        """
+        return np.array([self.distance_from_start, self.lateral_distance, self.velocity])
