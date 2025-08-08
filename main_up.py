@@ -87,7 +87,6 @@ if __name__ == "__main__":
 
     reference_points = reference_trajectory.to_reference_points(100)
     reference_trajectory.plot_reference_trajectory(reference_points)
-    exit()
     file_name = reference_trajectory.to_file(reference_points, track_name, "results")
     control_algorithm = control_algorithm.ControlAlgorithm()
     run_result = control_algorithm.run_on_trajectory(file_name)
