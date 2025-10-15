@@ -33,4 +33,4 @@ jobs:
 
     - name: Run tests with pytest
       run: |
-        poetry run main_up.py
+        poetry run python main_up.py
