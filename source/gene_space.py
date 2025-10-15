@@ -109,4 +109,15 @@ class GeneSpace(AbstractGeneSpace):
         new_velocity = self.velocity_nucleus.mutate(setpoint.velocity, rng)
         new_distance = self.distance_nucleus.mutate(setpoint.distance_from_start, rng)
         new_lateral = self.lateral_nucleus.mutate(setpoint.lateral_distance, rng)
-        return SetPoint(new_velocity, new_distance, new_lateral)
+        return SetPoint(new_distance, new_lateral, new_velocity)
+    
+    def as_range(self):
+        """
+        Converts the gene nucleus to a SetPoint object.
+        Returns:
+            SetPoint: A SetPoint object initialized with the gene's attributes.
+        """
+        distance_one = {'low': self.distance_nucleus.range[0], 'high': self.distance_nucleus.range[1]}
+        lateral_one = {'low': self.lateral_nucleus.range[0], 'high': self.lateral_nucleus.range[1]}
+        velocity_one = {'low': self.velocity_nucleus.range[0], 'high': self.velocity_nucleus.range[1]}
+        return [distance_one, lateral_one, velocity_one]

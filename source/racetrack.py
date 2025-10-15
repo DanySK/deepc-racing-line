@@ -154,7 +154,8 @@ class Track:
             curvature_threshold: float,
             minimal_straight_length: float,
             number_of_setpoints_per_turn: int,
-            max_orthogonal_shift: float
+            max_orthogonal_shift: float,
+            always_central: bool = False
         ) -> list[SetPoint]:
         ctr = self.centerline
         curvature = self._curvature_of_centerline(ctr)
@@ -194,7 +195,7 @@ class Track:
                         # Compute longitude (orthogonal shift) linearly from -max_orthogonal_shift to max_orthogonal_shift
                         turn_direction = 1 if curvature[turn_series[0]] > 0 else -1
                         longitude = turn_direction * max_orthogonal_shift - 2 * turn_direction * max_orthogonal_shift * j / (number_of_setpoints_per_turn - 1)
-                        setpoint = SetPoint(position, longitude, minimal_velocity)
+                        setpoint = SetPoint(position, 0.0 if always_central else longitude, minimal_velocity)
                         setpoints.append(setpoint)
                 turn_series.clear()
                 straight_series.append(idx)
