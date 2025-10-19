@@ -17,10 +17,15 @@ def fitness_func(ga_instance, solution, solution_idx):
     # Restore SetPoint objects from flat array
     setpoints = []
     for idx in range(int(len(solution)/3)):
+        value1 = solution[3*idx]
+        value2 = solution[3*idx + 1]
+        value3 = solution[3*idx + 2]
+        if value1 is None or np.isnan(value1) or value2 is None or np.isnan(value2) or value3 is None or np.isnan(value3):
+            continue
         sp = setpoint.SetPoint(
-            distance_from_start_in=solution[3*idx],
-            lateral_distance_in=solution[3*idx + 1],
-            velocity_in=solution[3*idx + 2]
+            distance_from_start_in=value1,
+            lateral_distance_in=value2,
+            velocity_in=value3
         )
         setpoints.append(sp)
     reference_trajectory_obj = reference_trajectory.ReferenceTrajectory(
@@ -119,6 +124,15 @@ def custom_crossover(parents, offspring_size, ga_instance):
     resulting_individuals = []
     for each_individual in crossovered:
         individual = [item for sp in each_individual for item in sp.as_array()]
+        if len(individual) < offspring_size[1]:
+            # Pad with last setpoint if needed
+            last_sp = setpoint.SetPoint(
+                distance_from_start_in=None,
+                lateral_distance_in=None,
+                velocity_in=None
+            )
+            while len(individual) < offspring_size[1]:
+                individual.extend(last_sp.as_array())
         resulting_individuals.append(individual)
 
     return np.array(resulting_individuals)
@@ -180,7 +194,7 @@ if __name__ == "__main__":
     solution_space = gene_space.as_range() * num_genes
 
     ga_instance = pygad.GA(
-        num_generations=1,
+        num_generations=2,
         sol_per_pop=solution_per_pop, 
         num_parents_mating=solution_per_pop // 2,  # Number of parents to mate
         fitness_func=fitness_func,        

@@ -224,9 +224,9 @@ class ReferenceTrajectory:
                     continue
                 # Check the distance to collapse
                 if setpoints_in[i].distance_from_start - setpoints_in[i-1].distance_from_start < self.optimization.distance_to_collapse:
-                    if i > 1:
+                    if i > 0:
                         new_setpoint = setpoints_in[i-1].collapse(setpoints_in[i])
-                        setpoints_out.append(new_setpoint)
+                        setpoints_out[-1] = new_setpoint
                         changed = True
                 else:
                     setpoints_out.append(setpoints_in[i])

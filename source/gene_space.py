@@ -59,11 +59,14 @@ class NucleotideSpace(AbstractGeneSpace):
             SetPoint: A SetPoint object initialized with the gene's attributes.
         """
         if rng.random() < self.probability:
-            value = rng.normal(
-                value,
-                self.standard_deviation
-            )
-            return np.clip(value, self.range[0], self.range[1])
+            if value is not None:
+                value = rng.normal(
+                    value,
+                    self.standard_deviation
+                )
+                return np.clip(value, self.range[0], self.range[1])
+            else:
+                return value
         else:
             return value
 
